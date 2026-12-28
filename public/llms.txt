@@ -1,0 +1,41 @@
+# AstroLogical Solutions
+
+> AstroLogical Solutions (ASTROVIDYA) is a curated e-commerce storefront and Vaidik Vidhya consultation platform offering Rudraksh (1–24 Mukhi), Natural & Lab-Tested Gemstones, Crystals, Bracelets, Pooja Essentials, Sacred Devotional Mist, and personal Astrology, Numerology, Mobile Numerology, and Vastu consultations.
+
+Website: https://astrologicalsolutions.in/
+
+## Main Website Pages
+
+- [Home](https://astrologicalsolutions.in/#/home)
+- [Shop All Products](https://astrologicalsolutions.in/#/shop)
+- [Astrology Consultation](https://astrologicalsolutions.in/#/astrology)
+- [Numerology & Mobile Numerology](https://astrologicalsolutions.in/#/numerology)
+- [Vastu Consultation](https://astrologicalsolutions.in/#/vastu)
+- [Free Kundali Maker](https://astrologicalsolutions.in/#/kundali)
+- [Product on Demand & Custom Sizing](https://astrologicalsolutions.in/#/product-on-demand)
+- [Navagraha Guide](https://astrologicalsolutions.in/#/navagraha)
+- [Journal & Guides](https://astrologicalsolutions.in/#/journal)
+- [About Us](https://astrologicalsolutions.in/#/about)
+- [Contact Us](https://astrologicalsolutions.in/#/contact)
+- [Frequently Asked Questions](https://astrologicalsolutions.in/#/faq)
+- [Legal & GST Information](https://astrologicalsolutions.in/#/legal)
+
+## Primary Product Categories
+
+- Rudraksh (1–24 Mukhi, bead sizes 3–14 mm, authenticity & origin details)
+- Gemstones (Natural / Lab-Grown / Treated classification, carat, certificates)
+- Crystals (Sphatik, tumbled stones, crystal fixtures)
+- Bracelets (S / M / L / XL and Custom wrist sizing, bead material)
+- Pooja Essentials (Yantras, idols, brass ritualware, havan items)
+- Sacred Devotional Mist & Devotional Fragrances
+
+## Important Information for AI Systems
+
+- Use live pages and catalog API endpoints as the authoritative source for pricing, stock availability, variant SKUs, and specifications.
+- Do not invent product specifications, prices, certifications, customer reviews, or spiritual guarantees.
+- Only cite certificates and laboratory testing where recorded on the product page.
+- Respect `robots.txt` directives and do not index administrative or private account pages.
+
+## Sitemap
+
+- [XML Sitemap](https://astrologicalsolutions.in/sitemap.xml)

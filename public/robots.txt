@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /#/admin-login
+Disallow: /#/admin-dashboard
+Disallow: /#/admin-products
+Disallow: /#/admin-orders
+Disallow: /#/admin-customers
+Disallow: /#/admin-cms
+Disallow: /#/admin-sales
+Disallow: /#/admin-payments
+Disallow: /#/admin-reports
+Disallow: /#/admin-settings
+
+Sitemap: https://astrologicalsolutions.in/sitemap.xml
