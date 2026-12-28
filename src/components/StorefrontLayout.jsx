@@ -877,15 +877,32 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                 <span className="block font-label text-[10.5px] uppercase tracking-[0.08em] text-[#8B4726] font-semibold mb-2">
                   Browse Collections
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {visibleCategories.slice(0, 8).map((c) => <button
-    key={c.id}
-    type="button"
-    onClick={() => goShopCategory(c.id)}
-    className="px-2.5 py-1.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[11.5px] font-label text-[#221C18] hover:border-[#221C18] rounded-[3px] cursor-pointer"
-  >
-                      {c.label}
-                    </button>)}
+                <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
+                  {visibleCategories.map((c) => (
+                    <div key={c.id} className="flex flex-col gap-1 border-b border-[#F2EAE0] pb-2 last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={() => goShopCategory(c.id)}
+                        className="text-left text-[12.5px] font-title font-semibold text-[#221C18] hover:text-[#8B4726] cursor-pointer"
+                      >
+                        {c.label}
+                      </button>
+                      {Array.isArray(c.subcategories) && c.subcategories.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {c.subcategories.map((sub) => (
+                            <button
+                              key={sub}
+                              type="button"
+                              onClick={() => goShopCategory(c.id, sub)}
+                              className="px-2 py-0.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[10.5px] font-body text-[#625B54] hover:border-[#8B4726] hover:text-[#221C18] rounded-[3px] cursor-pointer"
+                            >
+                              {sub}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>}
 
@@ -1022,7 +1039,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                     All Products
                   </button>
                 </li>
-                {visibleCategories.slice(0, 6).map((c) => <li key={c.id}>
+                {visibleCategories.map((c) => <li key={c.id}>
                     <button
     type="button"
     onClick={() => goShopCategory(c.id)}

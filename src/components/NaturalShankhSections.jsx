@@ -10,6 +10,7 @@ import bentoShankhWatercolor from "../assets/images/bento_shankh_watercolor_1798
 import bentoRudrakshaWatercolor from "../assets/images/bento_rudraksha_watercolor_1798459472970.jpg";
 import bentoTulsiWatercolor from "../assets/images/bento_tulsi_watercolor_1798459473711.jpg";
 import { formatINR } from "../data/seedData";
+import { HeritageSectionBackdrop } from "./HeritageSectionBackdrop";
 import { SmartImage } from "./SmartImage";
 import { ProductCard } from "./ui/ProductCard";
 const TRUST_MARQUEE_ITEMS = [
@@ -68,8 +69,12 @@ const CircularCollectionsRow = ({ products = [], categories = [], onSelectCatego
   }, [products, categories]);
 
   return (
-    <section aria-label="Our Collections" className="w-full pt-12 pb-10">
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 text-center mb-8">
+    <section
+      aria-label="Our Collections"
+      className="relative w-full pt-12 pb-10 bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FCF6EC_65%,#F8F0E2_100%)] overflow-hidden"
+    >
+      <HeritageSectionBackdrop subtle />
+      <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 text-center mb-8">
         <span className="font-label text-[13px] sm:text-[14.5px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold">
           Browse by Category
         </span>
@@ -78,7 +83,7 @@ const CircularCollectionsRow = ({ products = [], categories = [], onSelectCatego
         </h2>
       </div>
 
-      <div className="collections-marquee-viewport w-full overflow-hidden py-2">
+      <div className="relative z-10 collections-marquee-viewport w-full overflow-hidden py-2">
         <div className="collections-marquee-track items-start">
           {[0, 1].map((dup) => (
             <div
@@ -132,7 +137,7 @@ const BestsellersShowcaseCarousel = ({
 
   return (
     <section
-      aria-label="Our Bestsellers"
+      aria-label="Best Selling Products"
       className="w-full bg-[#FDFBF5] border-y border-[#EAE2D6] py-12 overflow-hidden"
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center text-center gap-3 mb-8">
@@ -140,14 +145,14 @@ const BestsellersShowcaseCarousel = ({
           Customer Favorites
         </span>
         <h2 className="font-headline text-[32px] sm:text-[42px] leading-tight font-normal text-[#221C18] text-center">
-          Our Bestsellers
+          Best Selling Products
         </h2>
         <button
           type="button"
           onClick={onViewAll}
           className="mt-1 px-6 py-2.5 rounded-full bg-[#8B4726] hover:bg-[#70381C] text-white font-label text-[11.5px] font-semibold uppercase tracking-[0.07em] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          View All Bestsellers →
+          View All Best Sellers →
         </button>
       </div>
 
@@ -161,6 +166,7 @@ const BestsellersShowcaseCarousel = ({
             >
               {products.map((prod) => {
                 const discountPct = prod.mrp && prod.mrp > prod.price ? Math.round((prod.mrp - prod.price) / prod.mrp * 100) : 0;
+                const variantCount = prod.variants?.length ?? 0;
                 return (
                   <button
                     key={`${dup}-${prod.id}`}
@@ -182,7 +188,7 @@ const BestsellersShowcaseCarousel = ({
                     />
                     <div className="absolute inset-x-0 bottom-0 p-4 flex flex-col gap-1 text-white">
                       <div className="flex items-center gap-1.5 text-[11px] font-label text-[#E8DFD1] tracking-[0.02em]">
-                        <span className="truncate max-w-[70%]">{prod.category}</span>
+                        <span className="truncate max-w-[65%]">{prod.category}</span>
                         {discountPct >= 5 && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -193,13 +199,20 @@ const BestsellersShowcaseCarousel = ({
                       <p className="font-headline text-[16px] font-medium leading-snug line-clamp-1 text-white group-hover:text-[#F6E2B8] transition-colors">
                         {prod.name}
                       </p>
-                      <div className="flex items-baseline gap-2 pt-0.5 tabular-nums">
-                        <span className="font-body text-[14px] font-semibold text-[#F6E2B8]">
-                          {formatINR(prod.price)}
-                        </span>
-                        {prod.mrp && prod.mrp > prod.price && (
-                          <span className="font-body text-[11.5px] text-white/65 line-through">
-                            {formatINR(prod.mrp)}
+                      <div className="flex items-baseline justify-between gap-2 pt-0.5 tabular-nums">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-body text-[14px] font-semibold text-[#F6E2B8]">
+                            {formatINR(prod.price)}
+                          </span>
+                          {prod.mrp && prod.mrp > prod.price && (
+                            <span className="font-body text-[11.5px] text-white/65 line-through">
+                              {formatINR(prod.mrp)}
+                            </span>
+                          )}
+                        </div>
+                        {variantCount > 1 && (
+                          <span className="font-label text-[10px] text-[#E8DFD1] whitespace-nowrap">
+                            {variantCount} options
                           </span>
                         )}
                       </div>
@@ -594,7 +607,23 @@ const HorizontalOriginJourneyCard = () => {
           {
     /* Bottom Unified 4-Pillar Trust Bar with crisp SVG icons */
   }
-          <div className="mt-7 rounded-[12px] border border-[#DFD5C5] bg-[#FAF4E8]/90 p-4 sm:px-6 flex flex-col lg:flex-row items-center justify-between gap-5">
+          <div className="mt-7 rounded-[12px] border border-[#DFD5C5] bg-[#FAF4E8]/90 p-4 sm:px-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+            <div className="flex items-center gap-3 shrink-0 lg:pr-6 lg:border-r lg:border-[#DFD5C5] w-full lg:w-auto justify-start">
+              <img
+                src="/favicon.png"
+                alt="AstroLogical Solutions™ emblem"
+                className="w-12 h-12 rounded-[8px] object-contain border border-[#E0D5C3] bg-white p-1 shrink-0"
+              />
+              <div className="text-left">
+                <span className="font-headline text-[19px] sm:text-[22px] font-semibold text-[#8B4726] leading-none block">
+                  AstroLogical Solutions™
+                </span>
+                <span className="font-label text-[8.5px] uppercase tracking-[0.12em] text-[#7D401E] block mt-1">
+                  An Integrated Astrology &amp; Spiritual Solution
+                </span>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 w-full lg:w-auto flex-1">
               {pillars.map(({ Icon, line1, line2 }, idx) => <div
     key={line1}
@@ -608,22 +637,6 @@ const HorizontalOriginJourneyCard = () => {
                     <span className="block font-normal text-[#5E554D]">{line2}</span>
                   </div>
                 </div>)}
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 lg:pl-6 lg:border-l lg:border-[#DFD5C5]">
-              <div className="text-right">
-                <span className="font-headline text-[19px] sm:text-[22px] font-semibold text-[#8B4726] leading-none block">
-                  AstroLogical Solutions™
-                </span>
-                <span className="font-label text-[8.5px] uppercase tracking-[0.12em] text-[#7D401E] block mt-1">
-                  An Integrated Astrology &amp; Spiritual Solution
-                </span>
-              </div>
-              <img
-    src="/favicon.png"
-    alt="AstroLogical Solutions™ emblem"
-    className="w-12 h-12 rounded-[8px] object-contain border border-[#E0D5C3] bg-white p-1 shrink-0"
-  />
             </div>
           </div>
         </div>
@@ -726,8 +739,9 @@ const AuthenticVsTreatedSection = () => {
   const [activeId, setActiveId] = useState("shankh");
   const spec = COMPARISON_SPECS.find((s) => s.id === activeId) ?? COMPARISON_SPECS[0];
   return (
-    <section className="w-full bg-white py-14 sm:py-16 border-t border-[#F0EAE0]">
-      <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="relative w-full bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FAF4E9_68%,#F5ECDD_100%)] py-14 sm:py-16 border-t border-[#E6DAC7] overflow-hidden">
+      <HeritageSectionBackdrop subtle />
+      <div className="relative z-10 max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-8">
           <h2 className="font-headline text-[30px] sm:text-[40px] leading-[1.14] font-medium text-[#221C18]">
             {spec.leftTitle.split(" ")[0]} vs {spec.rightTitle.split(" ")[0]}

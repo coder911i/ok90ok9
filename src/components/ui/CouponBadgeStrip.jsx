@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatINR } from "../../data/seedData";
+import { HeritageSectionBackdrop } from "../HeritageSectionBackdrop";
 
 function getActiveCoupons(coupons) {
   const today = new Date().toISOString().slice(0, 10);
@@ -164,17 +165,23 @@ const CouponBadgeStrip = ({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="w-full bg-[radial-gradient(ellipse_at_center,#FDF9F0_0%,#F6EDE0_100%)] border-y border-[#E6DAC7] py-10 sm:py-12"
+      className="relative w-full bg-[radial-gradient(ellipse_at_center,#FDF9F0_0%,#F6EDE0_100%)] border-y border-[#E6DAC7] py-10 sm:py-12 overflow-hidden"
     >
-      <div className="max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/90 border border-[#DFCEB0] text-[#8B4726] font-label text-[10.5px] uppercase tracking-[0.14em] font-semibold mb-3">
-          <Sparkles className="w-3.5 h-3.5 text-[#C3A362]" aria-hidden="true" />
+      <HeritageSectionBackdrop subtle />
+      <div className="relative z-10 max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#DFCEB0] text-[#8B4726] font-label text-[10.5px] uppercase tracking-[0.14em] font-semibold mb-3 shadow-xs">
+          <img
+            src="/favicon.png"
+            alt="AstroLogical Solutions™"
+            className="w-4 h-4 rounded-full object-contain bg-[#FDFBF5] p-0.5 shrink-0"
+          />
           <span>{title}</span>
         </div>
 
-        <div className="relative w-full overflow-hidden rounded-[18px] bg-white border border-[#DFCEB0] shadow-[0_14px_34px_-18px_rgba(139,71,38,0.22)]">
+        <div className="relative w-full overflow-hidden rounded-[18px] bg-white/95 border border-[#DFCEB0] shadow-[0_14px_34px_-18px_rgba(139,71,38,0.22)]">
+          <HeritageSectionBackdrop subtle />
           <div
-            className="flex transition-transform duration-500 ease-out"
+            className="relative z-10 flex transition-transform duration-500 ease-out"
             style={{ transform: `translate3d(-${activeSlide * 100}%, 0, 0)` }}
           >
             {offerSlides.map((slide) => (

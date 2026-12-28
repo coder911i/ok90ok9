@@ -7,14 +7,14 @@ import {
   CircularCollectionsRow,
   EditorialBlogsSection,
   ExploreCollectionsBento,
-  FeaturedProductsCarousel,
   HorizontalOriginJourneyCard,
   ReviewsCarouselSection,
   TrustMarqueeStrip
 } from "../components/NaturalShankhSections";
 import { HomepageCalculatorsSection } from "../components/HomepageCalculatorsSection";
+import { HeritageSectionBackdrop } from "../components/HeritageSectionBackdrop";
 import { QuickViewModal } from "../components/QuickViewModal";
-import { CategoryStickArtIcon, ShopByPurposeStickArt } from "../components/ShopByPurposeStickArt";
+import { ShopByPurposeStickArt } from "../components/ShopByPurposeStickArt";
 import { ShopByRashiBanner } from "../components/ShopByRashiBanner";
 import { SmartImage } from "../components/SmartImage";
 import { StorefrontLayout } from "../components/StorefrontLayout";
@@ -24,14 +24,6 @@ import { GlassInput } from "../components/ui/GlassInput";
 import { ProductCard } from "../components/ui/ProductCard";
 import { useLanguage } from "../context/LanguageContext";
 import { useStore } from "../context/StoreContext";
-function resolveCategoryImageKey(label, fallbackKey) {
-  if (/gemstone|ratna|sapphire|ruby|emerald/i.test(label)) return "gemstonesCollection";
-  if (/pooja|puja|vastu|yantra|shankh|temple|shivling|shaligram/i.test(label)) return "pujaVastu";
-  if (/rudraksh/i.test(label)) return "rudraksha";
-  if (/mala|tulsi|wood|bracelet|jewel/i.test(label)) return "tulsiMala";
-  if (/crystal/i.test(label)) return "crystalTree";
-  return fallbackKey;
-}
 const HomePage = () => {
   const { t } = useLanguage();
   const {
@@ -55,6 +47,7 @@ const HomePage = () => {
     backendStatus
   } = useStore();
   const [activeCollectionTab, setActiveCollectionTab] = useState("All");
+  const [activeSubcategoryTab, setActiveSubcategoryTab] = useState("");
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(true);
@@ -79,23 +72,9 @@ const HomePage = () => {
     if (!eligible) return void 0;
     return `${formatCouponBenefit(eligible)} · Code ${eligible.code}`;
   };
-  const categoryCards = useMemo(() => {
-    const withCounts = visibleCategories.map((cat) => {
-      const catItems = publishedProducts.filter((p) => p.category === cat.id);
-      const repImage = cat.imageUrl || catItems.find((i) => i.imageUrl)?.imageUrl;
-      return {
-        cat,
-        count: catItems.length,
-        repImage,
-        imageKey: resolveCategoryImageKey(cat.label, cat.imageKey)
-      };
-    });
-    const populated = withCounts.filter((c) => c.count > 0).sort((a, b) => b.count - a.count);
-    return populated.length > 0 ? populated : withCounts;
-  }, [visibleCategories, publishedProducts]);
-  const populatedTabs = useMemo(
-    () => categoryCards.slice(0, 5).map((c) => c.cat.id),
-    [categoryCards]
+  const activeCategoryObj = useMemo(
+    () => visibleCategories.find((c) => c.id === activeCollectionTab) || null,
+    [visibleCategories, activeCollectionTab]
   );
   const bestSellers = useMemo(() => {
     const picked = [];
@@ -114,37 +93,41 @@ const HomePage = () => {
           unitsSold.set(item.productId, (unitsSold.get(item.productId) || 0) + item.quantity);
         }
       }
-      const ranked = publishedProducts.filter((p) => (unitsSold.get(p.id) || 0) > 0).sort((a, b) => (unitsSold.get(b.id) || 0) - (unitsSold.get(a.id) || 0));
-      for (const p of ranked.slice(0, 10)) add(p);
+      const ranked = publishedProducts
+        .filter((p) => (unitsSold.get(p.id) || 0) > 0)
+        .sort((a, b) => (unitsSold.get(b.id) || 0) - (unitsSold.get(a.id) || 0));
+      for (const p of ranked.slice(0, 12)) add(p);
     }
-    const catOrder = Array.from(new Set(categoryCards.map((c) => c.cat.id)));
+    const catOrder = visibleCategories.map((c) => c.id);
     const flaggedPool = publishedProducts.filter((p) => p.isBestSeller && Boolean(p.imageUrl));
-    const fallbackPool = publishedProducts.filter((p) => Boolean(p.imageUrl));
-    const pools = flaggedPool.length > 0 ? [flaggedPool, fallbackPool] : [fallbackPool];
-    for (const pool of pools) {
-      for (let round = 0; round < 3 && picked.length < 10; round++) {
-        for (const catId of catOrder) {
-          const match = pool.find((p) => p.category === catId && !seenIds.has(p.id));
-          if (match) {
-            add(match);
-            if (picked.length >= 10) break;
-          }
+    for (let round = 0; round < 4 && picked.length < 12; round++) {
+      for (const catId of catOrder) {
+        const match = flaggedPool.find((p) => p.category === catId && !seenIds.has(p.id));
+        if (match) {
+          add(match);
+          if (picked.length >= 12) break;
         }
       }
     }
-    for (const p of publishedProducts) {
-      if (picked.length >= 10) break;
+    for (const p of flaggedPool) {
+      if (picked.length >= 12) break;
       add(p);
     }
-    return picked.slice(0, 10);
-  }, [publishedProducts, orders, bestSellerMode, categoryCards]);
+    return picked.slice(0, 12);
+  }, [publishedProducts, orders, bestSellerMode, visibleCategories]);
   const catalogProducts = useMemo(() => {
     if (activeCollectionTab !== "All") {
-      return publishedProducts.filter((p) => p.category === activeCollectionTab).slice(0, 8);
+      return publishedProducts
+        .filter(
+          (p) =>
+            p.category === activeCollectionTab &&
+            (!activeSubcategoryTab || p.subcategory === activeSubcategoryTab)
+        )
+        .slice(0, 8);
     }
     const picked = [];
     const seenIds = /* @__PURE__ */ new Set();
-    const catOrder = categoryCards.map((c) => c.cat.id);
+    const catOrder = visibleCategories.map((c) => c.id);
     for (let round = 0; round < 3 && picked.length < 8; round++) {
       for (const catId of catOrder) {
         const match = publishedProducts.find((p) => p.category === catId && !seenIds.has(p.id));
@@ -163,10 +146,11 @@ const HomePage = () => {
       }
     }
     return picked;
-  }, [publishedProducts, activeCollectionTab, categoryCards]);
+  }, [publishedProducts, activeCollectionTab, activeSubcategoryTab, visibleCategories]);
   const newArrivals = useMemo(() => {
-    const seen = new Set(bestSellers.map((p) => p.id));
-    return publishedProducts.filter((p) => p.isNewArrival && !seen.has(p.id)).slice(0, 4);
+    const seenBest = new Set(bestSellers.map((p) => p.id));
+    const uniqueNew = publishedProducts.filter((p) => p.isNewArrival && !seenBest.has(p.id));
+    return (uniqueNew.length > 0 ? uniqueNew : publishedProducts.filter((p) => p.isNewArrival)).slice(0, 8);
   }, [publishedProducts, bestSellers]);
   const approvedReviews = useMemo(
     () => reviews.filter((r) => r.status === "Approved"),
@@ -367,10 +351,10 @@ const HomePage = () => {
   />
 
       {
-    /* 4. Exact Screenshot 230220 "Our Bestsellers" Tall Portrait Showcase Carousel */
+    /* 4. Best Selling Products — Distinct Warm-Cream Auto-Scrolling Portrait Marquee */
   }
       <BestsellersShowcaseCarousel
-    products={bestSellers.length > 0 ? bestSellers : publishedProducts.slice(0, 6)}
+    products={bestSellers}
     onViewAll={() => navigate("shop")}
     onOpenProduct={(productId) => navigate("product", { productId })}
   />
@@ -386,22 +370,48 @@ const HomePage = () => {
   />
 
       {
-    /* 6. Exact Screenshot 230228 Featured Products Carousel (Pill QUICK VIEW Cards) */
+    /* 6. New Arrivals — Distinct Crisp White 4-Column Product Card Grid (Zero Overlap with Best Sellers) */
   }
-      <FeaturedProductsCarousel
-    title="Our Most Selling"
-    ctaLabel="VIEW ALL PRODUCTS"
-    products={catalogProducts.length > 0 ? catalogProducts : publishedProducts.slice(0, 8)}
-    wishlist={wishlist}
-    freeShippingThreshold={shippingRules?.freeShippingThreshold}
-    getRating={getProductRating}
-    getCouponHint={getCouponHintForProduct}
-    onViewAll={() => navigate("shop")}
-    onOpenProduct={(productId) => navigate("product", { productId })}
-    onQuickView={(prod) => setQuickViewProduct(prod)}
-    onToggleWishlist={(id) => toggleWishlist(id)}
-    onAddToCart={(id) => addToCart(id)}
-  />
+      {newArrivals.length > 0 && <section aria-labelledby="new-arrivals-heading" className="relative w-full bg-[radial-gradient(ellipse_at_top,#FFFFFF_0%,#FCF8F0_70%,#F8F0E2_100%)] py-12 sm:py-14 border-b border-[#EFE8DC] overflow-hidden">
+          <HeritageSectionBackdrop subtle />
+          <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-7">
+            <div className="flex flex-col items-center justify-center text-center gap-2.5">
+              <span className="font-label text-[11px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold">
+                Recently Added
+              </span>
+              <h2 id="new-arrivals-heading" className="font-headline text-[30px] sm:text-[40px] leading-tight font-normal text-[#221C18]">
+                {t("newArrivals")}
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate("shop")}
+                className="mt-1 px-6 py-2.5 rounded-full bg-[#221C18] hover:bg-[#8B4726] text-white font-label text-[11.5px] font-semibold uppercase tracking-[0.07em] transition-colors cursor-pointer"
+              >
+                View All Products →
+              </button>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 items-stretch">
+              {newArrivals.map((prod) => {
+                const rating = getProductRating(prod.id);
+                return (
+                  <ProductCard
+                    key={prod.id}
+                    product={prod}
+                    isWished={wishlist.includes(prod.id)}
+                    ratingAvg={rating.avg}
+                    ratingCount={rating.count}
+                    couponHint={getCouponHintForProduct(prod)}
+                    freeShippingThreshold={shippingRules?.freeShippingThreshold}
+                    onOpen={() => navigate("product", { productId: prod.id })}
+                    onQuickView={() => setQuickViewProduct(prod)}
+                    onToggleWishlist={() => toggleWishlist(prod.id)}
+                    onAddToCart={() => addToCart(prod.id)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </section>}
 
       {
     /* 7. Exact Screenshot 230247 Framed 5-Step Horizontal Journey Card + 4-Pillar Trust Bar */
@@ -430,65 +440,6 @@ const HomePage = () => {
         onAddToCart={(id) => addToCart(id)}
         navigate={navigate}
       />
-
-      {
-    /* 4. Shop by Categories — Polished Stick-Art Icon + Real Product Photography Grid */
-  }
-      <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 flex flex-col gap-7">
-        <div className="flex flex-col items-center justify-center text-center gap-2">
-          <span className="font-label text-[11px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold">
-            Curated Catalog
-          </span>
-          <h2 className="font-headline text-[30px] sm:text-[38px] leading-tight font-normal text-[#221C18]">
-            {t("catHeading")}
-          </h2>
-          <p className="font-body text-[13.5px] text-[#625B54] max-w-xl">
-            Browse every authentic category across our live inventory, paired with hand-crafted line-art emblems.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-5">
-          {categoryCards.map(({ cat, count, repImage, imageKey }) => <button
-    key={cat.id}
-    type="button"
-    onClick={() => navigate("shop", { categoryFilter: cat.id, subcategoryFilter: "" })}
-    className="group flex flex-col h-full rounded-[16px] bg-white border border-[#E6DAC7] hover:border-[#8B4726] overflow-hidden text-center transition-all duration-200 hover:-translate-y-1 shadow-[0_2px_10px_-6px_rgba(34,28,24,0.06)] hover:shadow-[0_16px_30px_-16px_rgba(139,71,38,0.18)] cursor-pointer"
-  >
-              <div className="relative w-full aspect-[16/11] sm:aspect-[4/3.6] bg-[#FDFBF5] p-5 sm:p-4 flex items-center justify-center overflow-hidden border-b border-[#EFE6D6]">
-                <SmartImage
-    imageKey={imageKey}
-    src={repImage}
-    strictSrc={Boolean(repImage)}
-    alt={cat.label}
-    className="w-full h-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-  />
-              </div>
-              <div className="px-4 py-5 sm:py-4 flex flex-col items-center justify-center gap-2.5 bg-white flex-1 w-full min-w-0">
-                <span className="w-10 h-10 rounded-[10px] bg-[#FDFBF5] border border-[#EAE0D0] text-[#8B4726] group-hover:bg-[#8B4726] group-hover:text-white group-hover:border-[#8B4726] flex items-center justify-center shrink-0 mx-auto transition-colors">
-                  <CategoryStickArtIcon category={cat.label} className="w-5 h-5" />
-                </span>
-                <div className="flex flex-col items-center justify-center gap-0.5 w-full min-w-0">
-                  <h3 className="font-headline text-[17px] sm:text-[16px] font-medium text-[#221C18] group-hover:text-[#8B4726] transition-colors leading-snug whitespace-nowrap truncate max-w-full">
-                    {cat.label}
-                  </h3>
-                  <span className="font-body text-[12px] text-[#625B54] tabular-nums block">
-                    {count > 0 ? `${count} ${count === 1 ? "item" : "items"}` : "Explore"}
-                  </span>
-                </div>
-              </div>
-            </button>)}
-        </div>
-
-        <div className="flex justify-center pt-1">
-          <button
-    type="button"
-    onClick={() => navigate("shop", { categoryFilter: "All", subcategoryFilter: "" })}
-    className="font-label text-[12px] font-semibold uppercase tracking-[0.08em] text-[#221C18] hover:text-[#8B4726] border-b border-[#C3A362] hover:border-[#8B4726] pb-1 transition-colors cursor-pointer"
-  >
-            View Complete Catalog →
-          </button>
-        </div>
-      </section>
 
       {
     /* 6. Featured Curated Groups (PRD R06 4 Image-Led Tiles) */
@@ -555,23 +506,71 @@ const HomePage = () => {
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-4 border-b border-[#E8E0D4] w-full max-w-2xl">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-[#E8E0D4] w-full max-w-4xl">
               <button
     type="button"
-    onClick={() => setActiveCollectionTab("All")}
-    className={`pb-2.5 px-1 font-label text-[12.5px] whitespace-nowrap transition-colors border-b-2 -mb-px cursor-pointer ${activeCollectionTab === "All" ? "border-[#221C18] text-[#221C18] font-semibold" : "border-transparent text-[#625B54] hover:text-[#221C18]"}`}
+    onClick={() => {
+      setActiveCollectionTab("All");
+      setActiveSubcategoryTab("");
+    }}
+    className={`pb-2.5 px-1 font-label text-[12px] whitespace-nowrap transition-colors border-b-2 -mb-px cursor-pointer ${activeCollectionTab === "All" ? "border-[#221C18] text-[#221C18] font-semibold" : "border-transparent text-[#625B54] hover:text-[#221C18]"}`}
   >
                 All
               </button>
-              {populatedTabs.map((catId) => <button
-    key={catId}
+              {visibleCategories.map((cat) => <button
+    key={cat.id}
     type="button"
-    onClick={() => setActiveCollectionTab(catId)}
-    className={`pb-2.5 px-1 font-label text-[12.5px] whitespace-nowrap transition-colors border-b-2 -mb-px cursor-pointer ${activeCollectionTab === catId ? "border-[#221C18] text-[#221C18] font-semibold" : "border-transparent text-[#625B54] hover:text-[#221C18]"}`}
+    onClick={() => {
+      setActiveCollectionTab(cat.id);
+      setActiveSubcategoryTab("");
+    }}
+    className={`pb-2.5 px-1 font-label text-[12px] whitespace-nowrap transition-colors border-b-2 -mb-px cursor-pointer ${activeCollectionTab === cat.id ? "border-[#221C18] text-[#221C18] font-semibold" : "border-transparent text-[#625B54] hover:text-[#221C18]"}`}
   >
-                  {catId}
+                  {cat.label}
                 </button>)}
             </div>
+
+            {activeCategoryObj && activeCategoryObj.subcategories?.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveSubcategoryTab("")}
+                  className={`px-3 py-1 text-[11.5px] font-label border rounded-[4px] transition-colors cursor-pointer ${
+                    !activeSubcategoryTab
+                      ? "bg-[#221C18] text-white border-[#221C18]"
+                      : "bg-[#FDFBF5] text-[#4A443E] border-[#DFD5C5] hover:border-[#8B4726]"
+                  }`}
+                >
+                  All {activeCategoryObj.label}
+                </button>
+                {activeCategoryObj.subcategories.map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => setActiveSubcategoryTab(sub)}
+                    className={`px-3 py-1 text-[11.5px] font-label border rounded-[4px] transition-colors cursor-pointer ${
+                      activeSubcategoryTab === sub
+                        ? "bg-[#8B4726] text-white border-[#8B4726]"
+                        : "bg-white text-[#4A443E] border-[#DFD5C5] hover:border-[#8B4726]"
+                    }`}
+                  >
+                    {sub}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate("shop", {
+                      categoryFilter: activeCategoryObj.id,
+                      subcategoryFilter: activeSubcategoryTab
+                    })
+                  }
+                  className="px-2.5 py-1 text-[11.5px] font-label font-semibold text-[#8B4726] hover:text-[#221C18] underline underline-offset-2 cursor-pointer"
+                >
+                  View in Shop →
+                </button>
+              </div>
+            )}
           </div>
 
           {backendStatus === "loading" && publishedProducts.length === 0 ? <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
@@ -604,47 +603,6 @@ const HomePage = () => {
           </div>
         </div>
       </section>
-
-      {
-    /* 8. Distinct New Arrivals */
-  }
-      {newArrivals.length > 0 && <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12 pt-4 flex flex-col gap-6">
-          <div className="flex items-end justify-between gap-4 border-b border-[#E8E0D4] pb-3.5">
-            <div>
-              <span className="font-label text-[10.5px] uppercase tracking-[0.12em] text-[#8B4726] font-semibold block">
-                Recently Added
-              </span>
-              <h2 className="font-headline text-[26px] sm:text-[32px] leading-tight font-semibold text-[#221C18] mt-0.5">
-                {t("newArrivals")}
-              </h2>
-            </div>
-            <button
-    type="button"
-    onClick={() => navigate("shop")}
-    className="font-label text-[12px] font-semibold text-[#221C18] hover:text-[#8B4726] underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
-  >
-              View Store →
-            </button>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-            {newArrivals.map((prod) => {
-    const rating = getProductRating(prod.id);
-    return <ProductCard
-      key={prod.id}
-      product={prod}
-      isWished={wishlist.includes(prod.id)}
-      ratingAvg={rating.avg}
-      ratingCount={rating.count}
-      couponHint={getCouponHintForProduct(prod)}
-      freeShippingThreshold={shippingRules?.freeShippingThreshold}
-      onOpen={() => navigate("product", { productId: prod.id })}
-      onQuickView={() => setQuickViewProduct(prod)}
-      onToggleWishlist={() => toggleWishlist(prod.id)}
-      onAddToCart={() => addToCart(prod.id)}
-    />;
-  })}
-          </div>
-        </section>}
 
       {
     /* 8B. 1:1 Reference Comparison — Natural vs Treated (Screenshot 225417) */
@@ -689,7 +647,9 @@ const HomePage = () => {
       {
     /* 10. Why Choose AstroLogical Solutions™ + Founder Story */
   }
-      <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-9">
+      <section className="relative w-full bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FAF4E9_68%,#F5ECDD_100%)] border-t border-[#E6DAC7] overflow-hidden">
+        <HeritageSectionBackdrop subtle />
+        <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-9">
         <div className="flex flex-col items-center text-center gap-3 border-b border-[#E8E0D4] pb-5">
           <div>
             <span className="font-label text-[10.5px] uppercase tracking-[0.12em] text-[#8B4726] font-semibold">
@@ -742,6 +702,7 @@ const HomePage = () => {
               Contact Support
             </GlassButton>
           </div>
+        </div>
         </div>
       </section>
 
