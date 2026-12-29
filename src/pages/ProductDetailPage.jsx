@@ -723,13 +723,13 @@ const ProductDetailPage = () => {
             {
     /* Feature 6, 7 & 8: One-Line Action Row — Buy Now, Wishlist, Add to Cart */
   }
-            <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 w-full min-w-0">
               <GlassButton
     variant="gold"
     size="lg"
     disabled={variantUnavailable}
     onClick={handleBuyNow}
-    className="w-full whitespace-nowrap px-2.5 sm:px-5 text-xs sm:text-sm"
+    className="w-full min-w-0 whitespace-nowrap !px-2 sm:!px-5 text-xs sm:text-sm"
   >
                 {isPreOrder ? "Pre-Order" : "Buy Now"}
               </GlassButton>
@@ -738,7 +738,7 @@ const ProductDetailPage = () => {
     size="lg"
     onClick={() => toggleWishlist(product.id)}
     aria-label={wished ? "Saved in Wishlist" : "Save to Wishlist"}
-    className="whitespace-nowrap px-2.5 sm:px-4 text-xs sm:text-sm"
+    className="shrink-0 whitespace-nowrap !px-3 sm:!px-4 text-xs sm:text-sm"
   >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   {wished ? "favorite" : "favorite_border"}
@@ -750,7 +750,7 @@ const ProductDetailPage = () => {
     size="lg"
     disabled={variantUnavailable}
     onClick={handleAddToCart}
-    className="w-full whitespace-nowrap px-2.5 sm:px-5 text-xs sm:text-sm"
+    className="w-full min-w-0 whitespace-nowrap !px-2 sm:!px-5 text-xs sm:text-sm"
   >
                 {variantUnavailable ? "Unavailable" : isPreOrder ? "Pre-Order Cart" : "Add to Cart"}
               </GlassButton>
@@ -777,7 +777,7 @@ const ProductDetailPage = () => {
     maxLength={6}
     value={pinInput}
     onChange={(e) => setPinInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-    placeholder="Enter your 6-digit delivery PIN"
+    placeholder="Enter 6-digit PIN"
     containerClassName="flex-1 min-w-0"
     className="font-body tabular-nums"
   />
