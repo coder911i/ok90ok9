@@ -89,6 +89,15 @@ function loadShopperBag() {
     return {};
   }
 }
+function sanitizeShopperCart(cart) {
+  if (!Array.isArray(cart)) return [];
+  return cart.map((item) => {
+    if (item && item.sku === "ALS-RUD-05-6MM" && item.imageKey === "tulsiMala") {
+      return { ...item, imageKey: "rudraksha" };
+    }
+    return item;
+  });
+}
 function sanitizeSeedAddresses(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(
@@ -116,7 +125,7 @@ function initStateWithBag() {
   const bag = loadShopperBag();
   return {
     ...DEFAULT_STATE,
-    cart: bag.cart ?? DEFAULT_STATE.cart,
+    cart: sanitizeShopperCart(bag.cart ?? DEFAULT_STATE.cart),
     wishlist: bag.wishlist ?? DEFAULT_STATE.wishlist,
     recentlyViewed: bag.recentlyViewed ?? DEFAULT_STATE.recentlyViewed,
     addresses: sanitizeSeedAddresses(bag.addresses ?? DEFAULT_STATE.addresses),

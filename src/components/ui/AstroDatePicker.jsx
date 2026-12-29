@@ -260,19 +260,21 @@ const AstroDatePicker = ({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`${dark ? "glass-input-dark" : "glass-input"} w-full max-w-full min-w-0 box-border px-3 py-2 font-body text-[13px] flex items-center justify-between gap-2 text-left cursor-pointer tabular-nums ${
-          open ? "border-[#8B4726] ring-2 ring-[#8B4726]/15" : ""
-        } ${errorText ? "border-error" : ""} ${className}`}
+        className={`w-full max-w-full min-w-0 box-border rounded-[12px] px-3.5 py-2.5 font-body text-sm font-medium flex items-center justify-between gap-2 text-left cursor-pointer tabular-nums transition-colors ${
+          dark
+            ? "glass-input-dark"
+            : "bg-[#FDFBF5] border border-[#DFCEB0] text-[#221C18] hover:border-[#8B4726]"
+        } ${open ? "border-[#8B4726] ring-2 ring-[#8B4726]/15" : ""} ${errorText ? "border-error" : ""} ${className}`}
       >
-        <span className="flex items-center gap-2 min-w-0">
-          <span className="material-symbols-outlined text-[17px] text-[#8B4726] shrink-0" aria-hidden="true">
+        <span className="flex items-center gap-2 min-w-0 truncate">
+          <span className="material-symbols-outlined text-[18px] text-[#8B4726] shrink-0" aria-hidden="true">
             calendar_month
           </span>
           <span className={`truncate ${parsed ? (dark ? "text-white font-medium" : "text-[#221C18] font-medium") : "text-[#7A7168]"}`}>
             {displayLabel}
           </span>
         </span>
-        <span className="material-symbols-outlined text-[17px] text-[#7A7168] shrink-0" aria-hidden="true">
+        <span className="material-symbols-outlined text-[18px] text-[#7A7168] shrink-0" aria-hidden="true">
           {open ? "expand_less" : "expand_more"}
         </span>
       </button>
@@ -295,7 +297,7 @@ const AstroDatePicker = ({
           <div
             role="dialog"
             aria-label={label || "Choose Date"}
-            className="fixed inset-x-3 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-x-auto sm:absolute sm:top-full sm:mt-1.5 sm:left-0 z-[60] sm:w-[328px] max-w-[95vw] rounded-[18px] bg-white border border-[#DFCEB0] shadow-[0_24px_56px_-14px_rgba(24,18,12,0.28)] overflow-hidden"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-x-auto sm:absolute sm:top-full sm:mt-1.5 sm:left-0 sm:right-auto z-[60] w-[calc(100vw-32px)] sm:w-[328px] max-w-full rounded-[18px] bg-white border border-[#DFCEB0] shadow-[0_24px_56px_-14px_rgba(24,18,12,0.28)] overflow-hidden"
           >
             {/* Header with instant DD/MM/YYYY typing */}
             <div className="bg-[linear-gradient(90deg,#1C2A39_0%,#2B221B_100%)] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">

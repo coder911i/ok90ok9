@@ -217,7 +217,7 @@ export const HomepageCalculatorsSection = ({
             <div
               ref={rudrakshaRef}
               onClick={() => setActiveTab("rudraksha")}
-              className={`flex flex-col gap-5 bg-white rounded-[18px] p-5 sm:p-7 border transition-all ${
+              className={`flex flex-col gap-4 sm:gap-5 bg-white rounded-[18px] p-4 sm:p-7 border transition-all max-w-full overflow-hidden ${
                 activeTab === "rudraksha"
                   ? "border-[#8B4726] ring-1 ring-[#C3A362]/40 shadow-[0_10px_28px_-14px_rgba(139,71,38,0.22)]"
                   : "border-[#DFCEB0] shadow-xs"
@@ -293,7 +293,7 @@ export const HomepageCalculatorsSection = ({
             <div
               ref={numerologyRef}
               onClick={() => setActiveTab("numerology")}
-              className={`flex flex-col gap-5 bg-white rounded-[18px] p-5 sm:p-7 border transition-all ${
+              className={`flex flex-col gap-4 sm:gap-5 bg-white rounded-[18px] p-4 sm:p-7 border transition-all max-w-full overflow-hidden ${
                 activeTab === "numerology"
                   ? "border-[#8B4726] ring-1 ring-[#C3A362]/40 shadow-[0_10px_28px_-14px_rgba(139,71,38,0.22)]"
                   : "border-[#DFCEB0] shadow-xs"

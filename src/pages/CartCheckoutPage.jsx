@@ -631,7 +631,7 @@ const CartCheckoutPage = () => {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Guest &amp; Authenticated Checkout</span>
-            <h1 className="font-display text-display-md-mobile md:text-display-md text-light-on-surface mt-1">
+            <h1 className="font-display text-[20px] xs:text-[23px] sm:text-headline-lg md:text-display-md text-light-on-surface mt-1 whitespace-nowrap tracking-tight">
               {useBuyNowMode && buyNowItem ? "Express Buy Now Checkout" : "Your Sacred Bag & Checkout"}
             </h1>
           </div>
@@ -719,114 +719,165 @@ const CartCheckoutPage = () => {
               {
     /* Line Items */
   }
-              <section className="flex flex-col gap-3">
+              <section className="flex flex-col gap-3.5">
                 {items.map(({ item, prod }) => {
-    const variant = prod.variants.find((v) => v.id === item.variantId);
-    const maxStock = Math.min(prod.maxQty || 10, variant?.stock ?? prod.stock);
-    return <article
-      key={item.lineId}
-      className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
-    >
-                      <SmartImage
-      imageKey={item.imageKey}
-      alt={`${prod.name} ${item.variantLabel}`}
-      className="w-20 h-20 rounded-xl object-cover shrink-0 cursor-pointer border border-white/70"
-    />
-                      <div className="flex-1 min-w-0">
-                        <button
-      type="button"
-      onClick={() => navigate("product", { productId: prod.id })}
-      className="font-title text-title-md text-light-on-surface hover:text-light-primary text-left cursor-pointer"
-    >
-                          {prod.name}
-                        </button>
-                        <p className="font-body text-[13px] text-light-on-surface-variant mt-0.5 leading-snug">
-                          Variant: <strong className="text-light-on-surface">{item.variantLabel}</strong> · SKU:{" "}
-                          <span className="font-label font-semibold text-light-primary tracking-wide">{item.sku}</span>
-                        </p>
-                        <p className="font-body text-[13px] text-light-on-surface-variant mt-1 tabular-nums">
-                          Unit: <span className="font-semibold text-light-on-surface">{formatINR(item.unitPrice)}</span>
-                          {item.unitMrp > item.unitPrice && <span className="line-through ml-1.5 opacity-70">{formatINR(item.unitMrp)}</span>}
-                          {item.energizeRequested && " · Free Blessing Included"}
-                        </p>
+                  const variant = prod.variants.find((v) => v.id === item.variantId);
+                  const maxStock = Math.min(prod.maxQty || 10, variant?.stock ?? prod.stock);
+                  // Dynamic imageKey: ensure authentic image is used even if old cart state had stale key
+                  const itemImageKey =
+                    variant?.imageKey && !(prod.name?.toLowerCase().includes("rudraksh") && variant.imageKey === "tulsiMala")
+                      ? variant.imageKey
+                      : (prod.imageKey || item.imageKey || "rudraksha");
+
+                  return (
+                    <article
+                      key={item.lineId}
+                      className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-4 transition-all hover:border-light-primary/40 shadow-xs"
+                    >
+                      {/* Product Thumbnail */}
+                      <div
+                        onClick={() => navigate("product", { productId: prod.id })}
+                        className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-white/80 border border-light-outline-variant/60 shadow-2xs shrink-0 cursor-pointer group flex items-center justify-center self-start sm:self-center"
+                      >
+                        <SmartImage
+                          imageKey={itemImageKey}
+                          alt={`${prod.name} ${item.variantLabel}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3">
-                        {!useBuyNowMode && <div className="inline-flex items-center glass-subtle rounded-full p-0.5">
+                      {/* Product Details */}
+                      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate("product", { productId: prod.id })}
+                            className="font-title text-[15px] sm:text-title-md font-semibold text-light-on-surface hover:text-light-primary text-left cursor-pointer transition-colors leading-snug"
+                          >
+                            {prod.name}
+                          </button>
+                          {!useBuyNowMode && (
                             <button
-      type="button"
-      onClick={() => updateCartQuantity(item.lineId, -1)}
-      aria-label="Decrease quantity"
-      className="w-8 h-8 rounded-full font-body text-[15px] font-semibold hover:bg-white/80 cursor-pointer"
-    >
-                              -
+                              type="button"
+                              onClick={() => removeFromCart(item.lineId)}
+                              aria-label="Remove item"
+                              className="text-light-on-surface-variant hover:text-error p-1 rounded-lg hover:bg-error/10 transition-colors shrink-0 cursor-pointer"
+                              title="Remove item"
+                            >
+                              <span className="material-symbols-outlined text-[19px]">delete_outline</span>
                             </button>
-                            <input
-      type="number"
-      min={prod.minQty || 1}
-      max={maxStock}
-      value={item.quantity}
-      onChange={(e) => setCartQuantityDirect(item.lineId, Number(e.target.value) || 1)}
-      aria-label="Direct quantity"
-      className="w-11 text-center font-body text-[14px] font-semibold tabular-nums bg-transparent focus:outline-none"
-    />
-                            <button
-      type="button"
-      onClick={() => updateCartQuantity(item.lineId, 1)}
-      aria-label="Increase quantity"
-      className="w-8 h-8 rounded-full font-body text-[15px] font-semibold hover:bg-white/80 cursor-pointer"
-    >
-                              +
-                            </button>
-                          </div>}
-                        {useBuyNowMode && <span className="font-body text-[13.5px] font-semibold tabular-nums px-3 py-1 glass-subtle rounded-full">
-                            Qty: {item.quantity}
-                          </span>}
-                        <span className="font-body text-[15px] tabular-nums min-w-[82px] text-right font-bold text-light-on-surface">
-                          {formatINR(item.unitPrice * item.quantity)}
-                        </span>
-                        {!useBuyNowMode && <GlassButton
-      variant="ghost"
-      size="icon"
-      onClick={() => removeFromCart(item.lineId)}
-      aria-label="Remove item"
-      className="hover:!text-error"
-    >
-                            <span className="material-symbols-outlined text-title-md">delete_outline</span>
-                          </GlassButton>}
+                          )}
+                        </div>
+
+                        {/* Badges Row */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-label text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F7F2E7] border border-[#E2D6C3] text-[#6E240E]">
+                            {item.variantLabel}
+                          </span>
+                          <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded-md bg-light-surface-container text-light-primary">
+                            SKU: {item.sku}
+                          </span>
+                          {item.energizeRequested && (
+                            <span className="font-label text-[10.5px] font-medium px-2 py-0.5 rounded-md bg-success/15 border border-success/25 text-success inline-flex items-center gap-1">
+                              <span className="material-symbols-outlined text-[12px]">verified</span>
+                              Free Blessing Included
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Price Breakdown & Quantity Controls */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-light-outline-variant/30 mt-1">
+                          <div className="flex items-baseline gap-2 font-body text-[13.5px]">
+                            <span className="font-body font-semibold text-light-on-surface tabular-nums">
+                              {formatINR(item.unitPrice)}
+                            </span>
+                            {item.unitMrp > item.unitPrice && (
+                              <span className="font-body line-through text-xs text-light-on-surface-variant/70 tabular-nums">
+                                {formatINR(item.unitMrp)}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-light-on-surface-variant">/ unit</span>
+                          </div>
+
+                          <div className="flex items-center gap-3 ml-auto">
+                            {!useBuyNowMode ? (
+                              <div className="inline-flex items-center bg-white/90 border border-light-outline-variant/80 rounded-full p-0.5 shadow-2xs">
+                                <button
+                                  type="button"
+                                  onClick={() => updateCartQuantity(item.lineId, -1)}
+                                  aria-label="Decrease quantity"
+                                  className="w-7 h-7 rounded-full font-body text-[14px] font-semibold hover:bg-light-primary-container/60 text-light-on-surface flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  min={prod.minQty || 1}
+                                  max={maxStock}
+                                  value={item.quantity}
+                                  onChange={(e) => setCartQuantityDirect(item.lineId, Number(e.target.value) || 1)}
+                                  aria-label="Direct quantity"
+                                  className="w-9 text-center font-body text-[13.5px] font-semibold tabular-nums bg-transparent focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => updateCartQuantity(item.lineId, 1)}
+                                  aria-label="Increase quantity"
+                                  className="w-7 h-7 rounded-full font-body text-[14px] font-semibold hover:bg-light-primary-container/60 text-light-on-surface flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="font-body text-[13px] font-semibold tabular-nums px-3 py-1 bg-white/80 border border-light-outline-variant/70 rounded-full">
+                                Qty: {item.quantity}
+                              </span>
+                            )}
+
+                            <span className="font-body text-[15.5px] tabular-nums font-semibold text-light-on-surface text-right min-w-[70px]">
+                              {formatINR(item.unitPrice * item.quantity)}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </article>;
-  })}
+                    </article>
+                  );
+                })}
               </section>
 
-              {
-    /* Step 1: Customer Identity & Google 5% / Mobile OTP */
-  }
+              {/* Step 1: Customer Identity & Google 5% / Mobile OTP */}
               <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant/60 pb-3">
                   <div>
                     <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 1 · Guest or Signed-In</span>
-                    <h2 className="font-headline text-headline-md text-light-on-surface">Customer Details &amp; OTP</h2>
+                    <h2 className="font-headline text-[18px] sm:text-headline-md text-light-on-surface whitespace-nowrap">Customer Details &amp; OTP</h2>
                   </div>
-                  {profile.authProvider !== "Google OAuth" ? <GlassButton
-    variant="outline"
-    size="sm"
-    onClick={async () => {
-      const res = await signInWithGoogle();
-      if (!res.ok && res.message) {
-        setCheckoutError(res.message);
-      }
-    }}
-  >
-                      Sign in with Google · 5% First Offer
-                    </GlassButton> : <span className="rounded-full bg-success/15 border border-success/25 text-success px-3 py-1 font-label text-label-sm">
+                  {profile.authProvider !== "Google OAuth" ? (
+                    <GlassButton
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        const res = await signInWithGoogle();
+                        if (!res.ok && res.message) {
+                          setCheckoutError(res.message);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <svg className="w-4 h-4 shrink-0 inline-block mr-1" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                      </svg>
+                      <span>Sign in with Google · 5% First Offer</span>
+                    </GlassButton>
+                  ) : (
+                    <span className="rounded-full bg-success/15 border border-success/25 text-success px-3 py-1 font-label text-label-sm">
                       Google OAuth Signed In {profile.googleFirstDiscountEligible ? "· 5% Discount Active" : ""}
-                    </span>}
+                    </span>
+                  )}
                 </div>
-
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  Account creation is never mandatory — complete your order seamlessly as a guest after quick mobile OTP verification.
-                </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <GlassInput
@@ -1062,28 +1113,45 @@ const CartCheckoutPage = () => {
                   <h2 className="font-headline text-headline-md text-light-on-surface">Payment Method</h2>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {[
-    { id: "UPI", label: "UPI Instant Pay", desc: "Google Pay, PhonePe, Paytm & BHIM UPI" },
-    { id: "Card", label: "Credit & Debit Cards", desc: "Visa, Mastercard & RuPay · Zero card storage" },
-    { id: "NetBanking", label: "Net Banking & Wallets", desc: "All major Indian banks & RBI-approved wallets" },
-    {
-      id: "COD",
-      label: isIndiaDelivery ? `Cash on Delivery (+${formatINR(pinResult.codFee)})` : "Cash on Delivery (India Only)",
-      desc: !isIndiaDelivery ? "Worldwide orders require encrypted prepaid checkout" : !pincode ? "Enter delivery PIN above to check COD eligibility" : pinResult.codAvailable ? `Available for PIN ${pincode}` : `Unavailable above ${formatINR(shippingRules.codMaxOrderValue)} or remote PIN`,
-      disabled: !isIndiaDelivery || !pinResult.codAvailable
-    }
-  ].map((m) => <button
-    key={m.id}
-    type="button"
-    disabled={m.disabled}
-    onClick={() => setPaymentMethod(m.id)}
-    className={`rounded-xl border p-4 text-left flex flex-col gap-1 transition-all cursor-pointer ${paymentMethod === m.id ? "border-light-primary bg-light-primary-container/90 shadow-md" : "glass-subtle hover:border-light-primary/50"} disabled:opacity-45 disabled:cursor-not-allowed`}
-  >
-                      <span className="font-title text-title-md text-light-on-surface">{m.label}</span>
-                      <span className="font-body text-body-md text-light-on-surface-variant">{m.desc}</span>
+                    { id: "UPI", label: "UPI (GPay / PhonePe / Paytm / BHIM)", desc: "Instant zero-fee payment via any UPI app" },
+                    { id: "Card", label: "Credit & Debit Cards", desc: "Visa, Mastercard & RuPay · Zero card storage" },
+                    { id: "NetBanking", label: "Net Banking & Wallets", desc: "50+ Indian banks & RBI-authorized wallets" },
+                    {
+                      id: "COD",
+                      label: isIndiaDelivery ? `Cash on Delivery (+${formatINR(pinResult.codFee)})` : "Cash on Delivery (India Only)",
+                      desc: !isIndiaDelivery ? "Prepaid checkout required" : !pincode ? "Enter PIN to check COD" : pinResult.codAvailable ? `Available for PIN ${pincode}` : `Unavailable above ${formatINR(shippingRules.codMaxOrderValue)} or remote PIN`,
+                      disabled: !isIndiaDelivery || !pinResult.codAvailable
+                    }
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={m.disabled}
+                      onClick={() => setPaymentMethod(m.id)}
+                      className={`rounded-xl border p-2.5 sm:p-3 text-left flex flex-col gap-0.5 transition-all cursor-pointer ${
+                        paymentMethod === m.id
+                          ? "border-light-primary bg-light-primary-container/90 shadow-2xs ring-1 ring-light-primary/30"
+                          : "glass-subtle hover:border-light-primary/50"
+                      } disabled:opacity-45 disabled:cursor-not-allowed`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-title text-[13.5px] sm:text-[14.5px] font-semibold text-light-on-surface leading-snug">
+                          {m.label}
+                        </span>
+                        {paymentMethod === m.id && (
+                          <span className="material-symbols-outlined text-[16px] text-light-primary shrink-0" aria-hidden="true">
+                            check_circle
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-body text-[11px] text-light-on-surface-variant truncate leading-tight">
+                        {m.desc}
+                      </span>
                       <PaymentMethodBadges methodId={m.id} />
-                    </button>)}
+                    </button>
+                  ))}
                 </div>
 
                 <PaymentTrustStrip />
@@ -1153,23 +1221,23 @@ const CartCheckoutPage = () => {
               <div className="border-t border-[#E8E0D4] pt-4 flex flex-col gap-2 font-body text-[13.5px]">
                 {mrpSavings > 0 && <div className="flex justify-between text-[#625B54]">
                     <span>Total MRP</span>
-                    <span className="font-body line-through tabular-nums">{formatINR(mrpTotal)}</span>
+                    <span className="font-body font-medium line-through tabular-nums text-light-on-surface-variant/80">{formatINR(mrpTotal)}</span>
                   </div>}
-                <div className="flex justify-between">
+                <div className="flex justify-between text-light-on-surface">
                   <span className="text-[#625B54]">Subtotal ({items.reduce((s, x) => s + x.item.quantity, 0)} items)</span>
-                  <span className="font-body font-medium tabular-nums">{formatINR(subtotal)}</span>
+                  <span className="font-body font-semibold tabular-nums text-light-on-surface">{formatINR(subtotal)}</span>
                 </div>
                 {mrpSavings > 0 && <div className="flex justify-between text-[#5A8759] text-[12.5px]">
                     <span>Savings on MRP</span>
-                    <span className="font-body font-medium tabular-nums">-{formatINR(mrpSavings)}</span>
+                    <span className="font-body font-semibold tabular-nums text-[#5A8759]">-{formatINR(mrpSavings)}</span>
                   </div>}
                 {couponDiscount > 0 && <div className="flex justify-between text-[#5A8759]">
                     <span>Promo ({activeCoupon?.code})</span>
-                    <span className="font-body font-medium tabular-nums">-{formatINR(couponDiscount)}</span>
+                    <span className="font-body font-semibold tabular-nums text-[#5A8759]">-{formatINR(couponDiscount)}</span>
                   </div>}
                 {googleFirstDiscount > 0 && <div className="flex justify-between text-success">
                     <span>Google First Sign-in (5%)</span>
-                    <span className="font-body font-medium tabular-nums">-{formatINR(googleFirstDiscount)}</span>
+                    <span className="font-body font-semibold tabular-nums text-success">-{formatINR(googleFirstDiscount)}</span>
                   </div>}
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex flex-col gap-1">
@@ -1181,32 +1249,32 @@ const CartCheckoutPage = () => {
                           Carrier fare {formatINR(pinResult.originalFare)} rounded up to nearest ₹10
                         </span>}
                   </div>
-                  <span className={`font-body font-medium tabular-nums ${pinLoading || pinResult.pending ? "text-[#625B54]" : !pinResult.serviceable ? "text-error" : shippingFee === 0 ? "text-success" : ""}`}>
+                  <span className={`font-body font-semibold tabular-nums ${pinLoading || pinResult.pending ? "text-[#625B54]" : !pinResult.serviceable ? "text-error" : shippingFee === 0 ? "text-success" : "text-light-on-surface"}`}>
                     {pinLoading ? "Checking..." : pinResult.pending ? "Enter PIN" : !pinResult.serviceable ? "Unavailable" : shippingFee === 0 ? "Free (निःशुल्क)" : formatINR(shippingFee)}
                   </span>
                 </div>
                 {codFee > 0 && <div className="flex justify-between">
                     <span className="text-light-on-surface-variant">COD Handling Charge</span>
-                    <span className="font-body font-medium tabular-nums">{formatINR(codFee)}</span>
+                    <span className="font-body font-semibold tabular-nums text-light-on-surface">{formatINR(codFee)}</span>
                   </div>}
 
                 <div className="glass-subtle rounded-xl p-3 mt-1 text-body-md flex flex-col gap-1">
                   <div className="flex justify-between text-light-on-surface-variant">
                     <span>Taxable Value</span>
-                    <span className="font-body tabular-nums">{formatINR(gst.baseValue)}</span>
+                    <span className="font-body font-medium tabular-nums text-light-on-surface">{formatINR(gst.baseValue)}</span>
                   </div>
                   {gst.isIntraState ? <div className="flex justify-between text-light-on-surface-variant">
                       <span>CGST (1.5%) + SGST (1.5%)</span>
-                      <span className="font-body tabular-nums">{formatINR(gst.cgst)} + {formatINR(gst.sgst)}</span>
+                      <span className="font-body font-medium tabular-nums text-light-on-surface">{formatINR(gst.cgst)} + {formatINR(gst.sgst)}</span>
                     </div> : <div className="flex justify-between text-light-on-surface-variant">
                       <span>IGST ({settings.defaultGstPercent}% · {isIndiaDelivery ? stateCode || "IN" : deliveryCountry})</span>
-                      <span className="font-body tabular-nums">{formatINR(gst.igst)}</span>
+                      <span className="font-body font-medium tabular-nums text-light-on-surface">{formatINR(gst.igst)}</span>
                     </div>}
                 </div>
 
-                <div className="flex justify-between border-t border-light-outline-variant/60 pt-3 mt-1 font-title text-title-lg">
-                  <span>Final Payable</span>
-                  <span className="font-body font-bold tabular-nums">{formatINR(totalPayable)}</span>
+                <div className="flex justify-between items-center border-t border-light-outline-variant/60 pt-3 mt-1">
+                  <span className="font-title text-[16px] sm:text-title-lg font-semibold text-light-on-surface">Final Payable</span>
+                  <span className="font-body font-bold text-[18px] sm:text-[20px] tabular-nums text-light-primary">{formatINR(totalPayable)}</span>
                 </div>
               </div>
 

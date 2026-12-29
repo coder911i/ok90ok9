@@ -255,7 +255,7 @@ const INITIAL_PRODUCTS = [
     gallery: [
       { label: "Main Bead", imageKey: "rudraksha", url: "/src/assets/images/products/5-mukhi-rudraksh.webp", caption: "Natural 5 Mukhi crown view with clear five lines" },
       { label: "Macro Clefts", imageKey: "heroNavagraha", caption: "Close-up natural fibrous valleys without glue" },
-      { label: "8mm Scale", imageKey: "tulsiMala", caption: "Calibrated bead size reference in mm" },
+      { label: "8mm Scale", imageKey: "rudraksha", caption: "Calibrated bead size reference in mm" },
       { label: "Studio Box", imageKey: "shriYantra", caption: "Tamper-evident studio packaging" }
     ],
     threeModelKind: "rudraksha",
@@ -272,7 +272,7 @@ const INITIAL_PRODUCTS = [
         mrp: 2400,
         price: 1650,
         stock: 19,
-        imageKey: "tulsiMala",
+        imageKey: "rudraksha",
         available: true
       },
       {
