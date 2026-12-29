@@ -66,6 +66,13 @@ import { logEvent } from '../utils/logger.ts';
 import { createRateLimiter } from '../utils/rateLimit.ts';
 import { hasShiprocketCredentials, lookupPinServiceabilityServer } from '../utils/shipping.ts';
 import { isSafePublicHttpUrl } from '../utils/urlGuard.ts';
+import {
+  createBackup,
+  validateBackup,
+  listBackups,
+  resolveBackupDir,
+} from '../utils/sqliteBackup.ts';
+import { exportSqliteToTurso, isTursoConfigured } from '../utils/tursoBackup.ts';
 
 const adminLoginFailures = new Map<string, { count: number; lockedUntil: number }>();
 
@@ -538,7 +545,7 @@ export function createApiV1Router(store: StoreDatabase): Router {
 
     // Ensure customer record exists
     const existingCust = store.db
-      .prepare('SELECT * FROM customers WHERE phone = ? OR (email != "" AND email = ?)')
+      .prepare("SELECT * FROM customers WHERE phone = ? OR (email != '' AND email = ?)")
       .get(customerPhone, customerEmail) as { data_json?: string } | undefined;
     if (!existingCust) {
       const cust: CustomerRecord = {
@@ -2155,6 +2162,26 @@ export function createApiV1Router(store: StoreDatabase): Router {
     });
   });
 
+  router.get('/admin/backup/download', ownerGuard, (_req: Request, res: Response) => {
+    const artifact = createBackup(store.db);
+    res.download(artifact.backupPath, artifact.fileName, (err) => {
+      if (err) {
+        store.addAuditLog(`Failed to download SQLite backup: ${err.message}`, 'Owner');
+        res.status(500).json({ success: false, message: 'Unable to prepare backup download.' });
+      }
+    });
+  });
+
+  router.get('/admin/backup/list', ownerGuard, (_req: Request, res: Response) => {
+    const backups = listBackups().map((b) => ({
+      fileName: b.fileName,
+      sizeBytes: b.sizeBytes,
+      createdAt: b.createdAt,
+      validation: validateBackup(b.backupPath),
+    }));
+    res.json({ success: true, data: backups });
+  });
+
   router.post('/admin/restore', ownerGuard, (req: Request, res: Response) => {
     const snap = req.body as {
       products?: Product[];
@@ -2174,6 +2201,88 @@ export function createApiV1Router(store: StoreDatabase): Router {
     if (snap.promoPopup) store.setKv('promo_popup', snap.promoPopup);
     store.addAuditLog('Restored studio configuration from JSON backup', 'Owner');
     res.json({ success: true });
+  });
+
+  router.post('/admin/backup/upload', ownerGuard, (req: Request, res: Response) => {
+    const { dataUrl, fileName } = req.body as { dataUrl?: string; fileName?: string };
+    if (!dataUrl || typeof dataUrl !== 'string') {
+      res.status(400).json({ success: false, message: 'Missing file dataUrl.' });
+      return;
+    }
+    const match = /^data:application\/octet-stream;base64,(.+)$/.exec(dataUrl);
+    if (!match) {
+      res.status(400).json({ success: false, message: 'Unsupported file format. Upload a .db SQLite backup as base64 octet-stream.' });
+      return;
+    }
+    const buffer = Buffer.from(match[1], 'base64');
+    if (buffer.byteLength > 50 * 1024 * 1024) {
+      res.status(413).json({ success: false, message: 'Backup exceeds 50MB limit.' });
+      return;
+    }
+    const safeName = String(fileName || `als-restore-${Date.now()}.db`).replace(/[^A-Za-z0-9._-]/g, '_');
+    const stagedDir = path.join(resolveBackupDir(), 'staged');
+    fs.mkdirSync(stagedDir, { recursive: true });
+    const stagedPath = path.join(stagedDir, safeName);
+    fs.writeFileSync(stagedPath, buffer);
+    const validation = validateBackup(stagedPath);
+    if (!validation.valid) {
+      try { fs.unlinkSync(stagedPath); } catch {}
+      res.status(400).json({ success: false, message: validation.error || 'Uploaded backup failed integrity validation.', validation });
+      return;
+    }
+    store.addAuditLog(`Staged SQLite backup for restore (${safeName}, ${buffer.byteLength} bytes)`, 'Owner');
+    res.json({ success: true, data: { fileName: safeName, stagedPath, validation } });
+  });
+
+  router.post('/admin/backup/restore', ownerGuard, (req: Request, res: Response) => {
+    const { fileName } = req.body as { fileName?: string };
+    if (!fileName) {
+      res.status(400).json({ success: false, message: 'fileName is required.' });
+      return;
+    }
+    const safeName = String(fileName).replace(/[^A-Za-z0-9._-]/g, '_');
+    const stagedPath = path.join(resolveBackupDir(), 'staged', safeName);
+    if (!fs.existsSync(stagedPath)) {
+      res.status(404).json({ success: false, message: 'Staged backup not found.' });
+      return;
+    }
+    const validation = validateBackup(stagedPath);
+    if (!validation.valid) {
+      try { fs.unlinkSync(stagedPath); } catch {}
+      res.status(400).json({ success: false, message: validation.error || 'Staged backup failed integrity validation.', validation });
+      return;
+    }
+    store.reopen(stagedPath);
+    try { fs.unlinkSync(stagedPath); } catch {}
+    store.addAuditLog(`Restored SQLite database from backup ${safeName} and reopened connection`, 'Owner');
+    res.json({ success: true, data: { restored: true, targetDbPath: store.dbPath, validation } });
+  });
+
+  // Turso remote backup (disaster recovery only). Export-only: production SQLite is never overwritten.
+  router.get('/admin/turso/status', ownerGuard, (_req: Request, res: Response) => {
+    res.json({
+      success: true,
+      configured: isTursoConfigured(),
+      note: 'Export-only replica. Production SQLite database is never overwritten by Turso data.',
+    });
+  });
+
+  router.post('/admin/turso/export', ownerGuard, async (_req: Request, res: Response) => {
+    if (!isTursoConfigured()) {
+      res.status(503).json({
+        success: false,
+        message: 'Turso is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.',
+      });
+      return;
+    }
+    const result = await exportSqliteToTurso(store);
+    if (result.ok) {
+      store.addAuditLog(`Manual SQLite -> Turso backup exported (${result.exportedTables.join(', ')})`, 'Turso Backup');
+      res.json({ success: true, data: result });
+    } else {
+      store.addAuditLog(`Manual SQLite -> Turso backup failed: ${result.error}`, 'Turso Backup');
+      res.status(502).json({ success: false, message: result.error || 'Turso export failed' });
+    }
   });
 
   const verifyPayuCallback = (body: Record<string, string>, key: string, salt: string): boolean => {

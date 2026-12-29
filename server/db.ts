@@ -106,17 +106,43 @@ export interface StoreSnapshot {
 }
 
 export class StoreDatabase {
-  public readonly db: DatabaseSync;
+  public db: DatabaseSync;
+  public dbPath: string;
 
   constructor(dbPath?: string) {
     const defaultDbPath = process.env.VERCEL
       ? path.join('/tmp', 'als-store.db')
       : path.join(process.cwd(), 'data', 'store.db');
-    const resolved = dbPath || process.env.SQLITE_DB_PATH || defaultDbPath;
+    this.dbPath = dbPath || process.env.SQLITE_DB_PATH || defaultDbPath;
+    const resolved = this.dbPath;
     if (resolved !== ':memory:') {
       fs.mkdirSync(path.dirname(resolved), { recursive: true });
     }
     this.db = new DatabaseSync(resolved);
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    this.initSchema();
+    this.seedIfEmpty();
+    this.sanitizeLegacyCopy();
+  }
+
+  public reopen(restoreFrom?: string, dbPath?: string): void {
+    try {
+      this.db.close();
+    } catch {}
+    const target = dbPath || this.dbPath;
+    if (restoreFrom) {
+      fs.copyFileSync(restoreFrom, target);
+      for (const sidecar of [`${target}-wal`, `${target}-shm`]) {
+        try { fs.unlinkSync(sidecar); } catch {}
+      }
+      this.dbPath = target;
+    } else if (dbPath) {
+      this.dbPath = dbPath;
+    }
+    if (this.dbPath !== ':memory:') {
+      fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
+    }
+    this.db = new DatabaseSync(this.dbPath);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.initSchema();
     this.seedIfEmpty();

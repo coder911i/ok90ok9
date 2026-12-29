@@ -8,6 +8,7 @@ import { resolveUploadsDir } from './server/utils/env.ts';
 import { logEvent } from './server/utils/logger.ts';
 import { createRateLimiter } from './server/utils/rateLimit.ts';
 import { handleGeminiChat } from './server/routes/geminiChat.ts';
+import { exportSqliteToTurso } from './server/utils/tursoBackup.ts';
 
 export async function createApp(options?: { dbPath?: string; attachVite?: boolean; syncHostinger?: boolean }) {
   const app = express();
@@ -132,6 +133,33 @@ export async function createApp(options?: { dbPath?: string; attachVite?: boolea
       message: status === 413 ? 'Request payload too large.' : status < 500 ? err.message : 'Internal server error.',
     });
   });
+
+  // Scheduled remote backup to Turso (disaster recovery only — never overwrites production SQLite).
+  // Runs only when TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are configured.
+  if (process.env.NODE_ENV === 'production' && process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN) {
+    const backupIntervalMs = Number(process.env.SQLITE_TURSO_BACKUP_INTERVAL_MS || 24 * 60 * 60 * 1000);
+    setInterval(async () => {
+      try {
+        const result = await exportSqliteToTurso(store);
+        if (result.ok) {
+          logEvent('info', 'turso_scheduled_backup', {
+            exportedTables: result.exportedTables,
+            note: 'SQLite physical backup exported to Turso (disaster recovery replica). Production SQLite unchanged.',
+          });
+        } else {
+          logEvent('warn', 'turso_scheduled_backup_failed', { error: result.error });
+        }
+      } catch (err) {
+        logEvent('error', 'turso_scheduled_backup_error', {
+          message: err instanceof Error ? err.message : 'Unknown Turso scheduled backup error',
+        });
+      }
+    }, backupIntervalMs).unref();
+    logEvent('info', 'turso_scheduled_backup_armed', {
+      intervalMs: backupIntervalMs,
+      note: 'Scheduled SQLite -> Turso backup armed. Export-only; production SQLite is never overwritten.',
+    });
+  }
 
   return { app, store };
 }

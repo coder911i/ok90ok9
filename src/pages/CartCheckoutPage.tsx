@@ -28,6 +28,17 @@ const INDIAN_STATES = [
   { name: 'Assam', code: 'AS' },
 ];
 
+const cleanStreet = (value: string, city: string, state: string, pincode: string): string => {
+  const raw = String(value || '').trim();
+  if (!raw || !city || !pincode) return raw;
+  const escape = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const marker = new RegExp(
+    `,\\s*${escape(city)}\\s*,\\s*${escape(state)}\\s*(?:\\([^)]*\\))?\\s*-\\s*${pincode}\\b.*$`,
+    'i'
+  );
+  return raw.replace(marker, '').trim() || raw;
+};
+
 export const CartCheckoutPage: React.FC = () => {
   const {
     cart,
@@ -73,11 +84,13 @@ export const CartCheckoutPage: React.FC = () => {
 
   const subtotal = items.reduce((sum, x) => sum + x.item.unitPrice * x.item.quantity, 0);
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const initialAddress = defaultAddress;
+  const guestCheckout = !profile.isSignedIn;
 
   // Customer & OTP verification state
-  const [customerName, setCustomerName] = useState(profile.fullName || '');
-  const [customerPhone, setCustomerPhone] = useState(profile.phone || '');
-  const [customerEmail, setCustomerEmail] = useState(profile.email || '');
+  const [customerName, setCustomerName] = useState(guestCheckout ? '' : profile.fullName || '');
+  const [customerPhone, setCustomerPhone] = useState(guestCheckout ? '' : profile.phone || '');
+  const [customerEmail, setCustomerEmail] = useState(guestCheckout ? '' : profile.email || '');
   const [otpSent, setOtpSent] = useState(false);
   const [otpChallengeId, setOtpChallengeId] = useState<string>('');
   const [otpCode, setOtpCode] = useState('');
@@ -106,25 +119,37 @@ export const CartCheckoutPage: React.FC = () => {
   }, [resendTimer]);
 
   // Shipping & billing addresses
-  const [street, setStreet] = useState(defaultAddress?.street || '28 Shastri Nagar, Near Shiv Chowk');
-  const [city, setCity] = useState(defaultAddress?.city || 'New Delhi');
-  const [stateName, setStateName] = useState(defaultAddress?.state || 'Delhi');
-  const [stateCode, setStateCode] = useState(defaultAddress?.stateCode || 'DL');
-  const [pincode, setPincode] = useState(defaultAddress?.pincode || '110001');
+  const [street, setStreet] = useState(() =>
+    guestCheckout ? '' : cleanStreet(initialAddress?.street || '', initialAddress?.city || '', initialAddress?.state || '', initialAddress?.pincode || '')
+  );
+  const [city, setCity] = useState(() => (guestCheckout ? '' : initialAddress?.city || ''));
+  const [stateName, setStateName] = useState(() => (guestCheckout ? 'Uttar Pradesh' : initialAddress?.state || 'Uttar Pradesh'));
+  const [stateCode, setStateCode] = useState(() => (guestCheckout ? 'UP' : initialAddress?.stateCode || 'UP'));
+  const [pincode, setPincode] = useState(() => (guestCheckout ? '' : initialAddress?.pincode || ''));
   const [pinResult, setPinResult] = useState<PinServiceabilityResult>(() =>
-    verifyPinCode(defaultAddress?.pincode || '110001', subtotal || 2100)
+    guestCheckout
+      ? {
+          pincode: '',
+          serviceable: false,
+          city: '',
+          state: '',
+          stateCode: '',
+          estimatedDays: 0,
+          estimatedDateLabel: '',
+          originalFare: 0,
+          roundedFare: 0,
+          shippingFee: 0,
+          roundingSource: 'zone_rule',
+          codAvailable: false,
+          codFee: 0,
+          courierName: 'Shiprocket Priority',
+          dispatchSla: 'Enter a valid 6-digit Indian PIN code',
+          message: 'Enter a valid 6-digit Indian PIN code to check delivery & COD.',
+        }
+      : verifyPinCode(initialAddress?.pincode || '', subtotal || 2100)
   );
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
   const [billingAddress, setBillingAddress] = useState('');
-
-  // Re-evaluate shipping when subtotal changes
-  useEffect(() => {
-    const clean = pincode.replace(/\D/g, '');
-    if (clean.length === 6) {
-      setPinResult(verifyPinCode(clean, subtotal));
-      void verifyPinCodeRemote(clean, subtotal).then((remoteRes) => setPinResult(remoteRes));
-    }
-  }, [subtotal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCheckPin = async (value?: string) => {
     const clean = (value ?? pincode).replace(/\D/g, '').slice(0, 6);
@@ -174,6 +199,33 @@ export const CartCheckoutPage: React.FC = () => {
 
   // Payment Method
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
+  // Re-evaluate shipping whenever the PIN, order value or payment method changes
+  useEffect(() => {
+    const clean = pincode.replace(/\D/g, '');
+    if (clean.length === 6) {
+      setPinResult(verifyPinCode(clean, subtotal));
+      void verifyPinCodeRemote(clean, subtotal, paymentMethod === 'COD').then((remoteRes) => setPinResult(remoteRes));
+    } else {
+      setPinResult({
+        pincode: clean,
+        serviceable: false,
+        city: '',
+        state: '',
+        stateCode: '',
+        estimatedDays: 0,
+        estimatedDateLabel: '',
+        originalFare: 0,
+        roundedFare: 0,
+        shippingFee: 0,
+        roundingSource: 'zone_rule',
+        codAvailable: false,
+        codFee: 0,
+        courierName: 'Shiprocket Priority',
+        dispatchSla: 'Enter a valid 6-digit Indian PIN code',
+        message: 'Enter a valid 6-digit Indian PIN code to check delivery & COD.',
+      });
+    }
+  }, [pincode, subtotal, paymentMethod]); // eslint-disable-line react-hooks/exhaustive-deps
   const codFee = paymentMethod === 'COD' && pinResult.codAvailable ? pinResult.codFee : 0;
   const totalPayable = Math.max(0, subtotal - couponDiscount - googleFirstDiscount + shippingFee + codFee);
   const gst = calculateGstBreakdown(totalPayable, stateCode || 'UP', settings.defaultGstPercent);
@@ -247,7 +299,7 @@ export const CartCheckoutPage: React.FC = () => {
   const handleSelectSavedAddress = async (addrId: string) => {
     const addr = addresses.find((a) => a.id === addrId);
     if (!addr) return;
-    setStreet(addr.street);
+    setStreet(cleanStreet(addr.street, addr.city, addr.state, addr.pincode));
     setCity(addr.city);
     setStateName(addr.state);
     setStateCode(addr.stateCode);
@@ -260,6 +312,7 @@ export const CartCheckoutPage: React.FC = () => {
   const handleCheckout = async () => {
     if (isPlacing) return;
     setCheckoutError(null);
+    const cleanedStreet = cleanStreet(street, city, stateName, pincode);
     if (!customerName.trim() || !customerPhone.trim() || !customerEmail.trim()) {
       setCheckoutError('Please complete your name, mobile number, and email address.');
       return;
@@ -268,7 +321,7 @@ export const CartCheckoutPage: React.FC = () => {
       setCheckoutError('Please verify your mobile OTP (or sign in via Google) before placing the order.');
       return;
     }
-    if (!street.trim() || !city.trim() || !pinResult.serviceable) {
+    if (!cleanedStreet.trim() || !city.trim() || !pinResult.serviceable) {
       setCheckoutError(pinResult.serviceable ? 'Please enter your complete delivery street address.' : pinResult.message);
       return;
     }
@@ -278,16 +331,16 @@ export const CartCheckoutPage: React.FC = () => {
     }
 
     setIsPlacing(true);
-    const shippingFull = `${street.trim()}, ${city.trim()}, ${stateName} (${stateCode}) - ${pincode}`;
-    const billingFull = billingSameAsShipping ? shippingFull : billingAddress.trim() || shippingFull;
+    const shippingStreet = cleanedStreet.trim();
+    const billingStreet = billingSameAsShipping ? shippingStreet : billingAddress.trim() || shippingStreet;
 
     const result = await placeOrder({
       idempotencyKey,
       customerName,
       customerPhone,
       customerEmail,
-      shippingAddressText: shippingFull,
-      billingAddressText: billingFull,
+      shippingAddressText: shippingStreet,
+      billingAddressText: billingStreet,
       city,
       state: stateName,
       stateCode,

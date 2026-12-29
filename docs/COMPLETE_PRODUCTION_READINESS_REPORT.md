@@ -79,3 +79,43 @@ The app is **CONDITIONALLY READY** rather than fully launch-ready because **two 
   - `GET /favicon.png` → `200`
   - `POST /api/v1/gemini-chat` (empty array) → `400`
 - End-to-end payment, SMS, SMTP, Shiprocket, and Google Sign-In live flows: **Not tested with live keys** (awaiting external credentials).
+
+---
+
+## 5. 2026-12-29 Post-Audit Fixes & Verification
+
+### Fixes applied (local, verified)
+
+| Area | Change | Verification |
+|---|---|---|
+| OTP verify/signup 500 | `server/routes/apiV1.ts` customer lookup changed from broken `email != ""` (SQLite `no such column: ""`) to `email != ''` inside a double-quoted TS string | Signup/OTP verify flow completed; `npm test` 22/22 |
+| Guest checkout prefill | `CartCheckoutPage.tsx` now blanks customer/address fields for guests (`guestCheckout = !profile.isSignedIn`) and defaults PIN state to UP/UP | Guest COD checkout completed; no duplicate address |
+| Duplicate shipping address | `cleanStreet()` strips the repeated `City, State (CODE) - PIN` suffix; `placeOrder` receives only `shippingStreet`/`billingStreet` | Test order address is clean (`12 Test Lane, Block 4, New Delhi, Delhi 110054`), no duplicate city/state |
+| Generic PIN city/state | `server/utils/shipping.ts` added `PIN_PREFIX_ZONE` for two-digit prefixes (Delhi, Gurugram, Chandigarh, Noida, Lucknow, Mumbai, Pune, Hyderabad, Bengaluru, Chennai, Kolkata, etc.) | PIN 110054 → New Delhi, Delhi, 07, 3 days, ₹80 fare |
+| Admin hydration after bootstrap | `AdminLoginPage.tsx` calls `retryBootstrap()` after login; `StoreContext` exposes it | Admin dashboard loads recent orders, `7 orders in window`, `Total Sales ₹3,073` |
+| Kundali form/PDF | Verified free Kundali generator, chart, planetary table, 3D wheel, and PDF download (`Kundali_Jatak_1996-08-15.pdf`) | No console/page errors |
+| Admin Orders/Shiprocket | Verified `#/admin-orders`: 8 orders, fulfillment inspector, lifecycle, AWB/notes, dispatch, notifications, refunds, GST PDF, Label Slip | GST invoice download produced `Tax-Invoice-ALS-3263-583.pdf` |
+
+### Current verification (2026-12-29)
+
+- `npm run lint` (`tsc --noEmit`): **PASS (0 errors)**
+- `npm test`: **PASS (22/22, 0 failures)**
+- `npm run build`: **PASS** (Vite 8; bundle warning: `RoomEnvironment` 605.72 kB / 149.29 kB gzip and main JS 1.71 MB / 457.03 kB gzip — code-splitting remains recommended)
+- Admin orders page: **PASS** (8 orders, inspector, invoice download, no console/page errors)
+- Kundali page: **PASS** (chart + PDF download, no errors)
+- All 23 public/admin routes previously returned 200 with h1, no console/page errors, 0 horizontal overflow, and images loaded after full-page scroll.
+
+### Findings / blockers to resolve before launch
+
+1. **Gemstones/Crystals catalog gap (real, not dashboard mapping):** the synced Hostinger catalog has 93 products across Rudraksh, Pooja Essentials, Sacred Devotional Mist, Bracelets, Tulsi, Shaligram, Shivling, and Shankh, but **0 products in Gemstones or Crystals**, despite those categories having 8 and 9 subcategories. `INITIAL_PRODUCTS` contains 3 gem/crystal products (`prod-pukhraj`, `prod-neelam`, `prod-crystal-tree`), but the seed only runs when the products table is empty and the remote catalog is the source of truth. Add these products (or the full gem/crystal catalog) or fix the Hostinger sync before launch; otherwise the Gemstones/Crystals storefront sections are empty.
+2. **Hostinger deployment not performed:** no Hostinger/SSH/FTP credentials or persistent storage path were provided. A deployment package is now prepared at `deployment/hostinger/` (`app.zip` 7.26 MB, `SHA256SUMS.txt`, `HOSTINGER_UPLOAD_GUIDE.md`, `ENVIRONMENT_VARIABLE_CHECKLIST.md`, `README.md`), including prebuilt `dist/`, server, seed data, and manifests.
+3. **External credentials:** PayU/Razorpay, Shiprocket, MSG91/SMTP, Google OAuth, Turso, and WhatsApp credentials are unconfigured. WhatsApp Business integration is not implemented in this build.
+4. **Remote URL mismatch:** origin remote is `https://github.com/coder911i/ok90ok.git`; the assignment referenced `ok90ok9`. Confirm the intended remote before pushing.
+5. **Bundle size:** code-splitting for the Three.js/RoomEnvironment chunks is recommended for production performance (warning, not a failure).
+
+### Git / deployment state
+
+- Temporary `_smoke_*.mjs`, `_inspect_boot.mjs`, and `_count_products.ts` scripts were removed.
+- Deployment package and checksums are in `deployment/hostinger/`.
+- Reports: this file and `HOSTINGER_PRODUCTION_DEPLOYMENT_REPORT.md`.
+- Commit/push status is recorded in the final handoff; no live deployment or external credential changes were made.

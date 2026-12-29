@@ -30,7 +30,7 @@ const PIN_CATALOG: Record<string, { city: string; state: string; stateCode: stri
   '500001': { city: 'Hyderabad', state: 'Telangana', stateCode: '36', days: 4, cod: true },
 };
 
-const STATE_BY_PREFIX: Record<string, { state: string; stateCode: string; zone: 'north' | 'rest' | 'remote'; days: number }> = {
+const STATE_BY_PREFIX: Record<string, { city?: string; state: string; stateCode: string; zone: 'north' | 'rest' | 'remote'; days: number }> = {
   '1': { state: 'Delhi / Haryana / Punjab', stateCode: '07', zone: 'north', days: 3 },
   '2': { state: 'Uttar Pradesh / Uttarakhand', stateCode: '09', zone: 'north', days: 3 },
   '3': { state: 'Rajasthan / Gujarat', stateCode: '08', zone: 'rest', days: 4 },
@@ -40,6 +40,34 @@ const STATE_BY_PREFIX: Record<string, { state: string; stateCode: string; zone: 
   '7': { state: 'West Bengal / Odisha / North-East', stateCode: '19', zone: 'remote', days: 6 },
   '8': { state: 'Bihar / Jharkhand', stateCode: '10', zone: 'rest', days: 4 },
   '9': { state: 'Special Postal / Remote Sector', stateCode: '01', zone: 'remote', days: 6 },
+};
+
+// Two-digit prefix resolution for major PIN regions so checkouts show the correct
+// city/state instead of a generic "PIN xxxxx Region" label. Rates still come from
+// the configured shipping rules or a live Shiprocket quote when credentials exist.
+const PIN_PREFIX_ZONE: Record<string, { city: string; state: string; stateCode: string; zone: 'north' | 'rest' | 'remote'; days: number }> = {
+  '11': { city: 'New Delhi', state: 'Delhi', stateCode: '07', zone: 'north', days: 3 },
+  '12': { city: 'Gurugram', state: 'Haryana', stateCode: '03', zone: 'north', days: 3 },
+  '13': { city: 'Chandigarh', state: 'Punjab & Haryana', stateCode: '03', zone: 'north', days: 3 },
+  '14': { city: 'Ludhiana', state: 'Punjab', stateCode: '03', zone: 'north', days: 3 },
+  '20': { city: 'Noida', state: 'Uttar Pradesh', stateCode: '09', zone: 'north', days: 2 },
+  '22': { city: 'Lucknow', state: 'Uttar Pradesh', stateCode: '09', zone: 'north', days: 3 },
+  '24': { city: 'Dehradun', state: 'Uttarakhand', stateCode: '10', zone: 'north', days: 3 },
+  '25': { city: 'Muzaffarnagar', state: 'Uttar Pradesh', stateCode: '09', zone: 'north', days: 3 },
+  '30': { city: 'Jaipur', state: 'Rajasthan', stateCode: '08', zone: 'rest', days: 3 },
+  '38': { city: 'Ahmedabad', state: 'Gujarat', stateCode: '24', zone: 'rest', days: 4 },
+  '40': { city: 'Mumbai', state: 'Maharashtra', stateCode: '27', zone: 'rest', days: 4 },
+  '41': { city: 'Pune', state: 'Maharashtra', stateCode: '27', zone: 'rest', days: 4 },
+  '44': { city: 'Nagpur', state: 'Maharashtra', stateCode: '27', zone: 'rest', days: 4 },
+  '45': { city: 'Indore', state: 'Madhya Pradesh', stateCode: '23', zone: 'rest', days: 4 },
+  '50': { city: 'Hyderabad', state: 'Telangana', stateCode: '36', zone: 'rest', days: 4 },
+  '56': { city: 'Bengaluru', state: 'Karnataka', stateCode: '29', zone: 'rest', days: 4 },
+  '60': { city: 'Chennai', state: 'Tamil Nadu', stateCode: '33', zone: 'rest', days: 5 },
+  '68': { city: 'Kochi', state: 'Kerala', stateCode: '32', zone: 'rest', days: 5 },
+  '70': { city: 'Kolkata', state: 'West Bengal', stateCode: '19', zone: 'remote', days: 4 },
+  '75': { city: 'Bhubaneswar', state: 'Odisha', stateCode: '14', zone: 'remote', days: 5 },
+  '78': { city: 'Guwahati', state: 'Assam', stateCode: '10', zone: 'remote', days: 6 },
+  '80': { city: 'Patna', state: 'Bihar', stateCode: '10', zone: 'rest', days: 4 },
 };
 
 const BLOCKED_PIN_PREFIXES = ['000'];
@@ -162,7 +190,15 @@ export async function lookupPinServiceabilityServer(
   }
 
   const catalog = PIN_CATALOG[clean];
-  const zoneInfo = STATE_BY_PREFIX[clean[0]] ?? { state: 'India', stateCode: '07', zone: 'rest' as const, days: 4 };
+  const zoneInfo =
+    PIN_PREFIX_ZONE[clean.slice(0, 2)] ??
+    STATE_BY_PREFIX[clean[0]] ?? {
+      city: 'India',
+      state: 'India',
+      stateCode: '07',
+      zone: 'rest' as const,
+      days: 4,
+    };
   const liveQuote = await fetchLiveShiprocketRate(clean, codRequested);
 
   const originalFare = liveQuote
@@ -184,7 +220,7 @@ export async function lookupPinServiceabilityServer(
     day: 'numeric',
     month: 'short',
   });
-  const city = catalog?.city ?? `PIN ${clean} Region`;
+  const city = catalog?.city ?? zoneInfo.city ?? `PIN ${clean} Region`;
   const state = catalog?.state ?? zoneInfo.state;
   const stateCode = catalog?.stateCode ?? zoneInfo.stateCode;
   const codAllowedByValue = orderValue === 0 || orderValue <= rules.codMaxOrderValue;

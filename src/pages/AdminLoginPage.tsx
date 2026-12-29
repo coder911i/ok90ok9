@@ -5,7 +5,7 @@ import { useStore } from '../context/StoreContext';
 import { apiClient, setInMemoryAuthToken } from '../services/apiClient';
 
 export const AdminLoginPage: React.FC = () => {
-  const { navigate, loginAdmin } = useStore();
+  const { navigate, loginAdmin, retryBootstrap } = useStore();
   const [mode, setMode] = useState<'loading' | 'bootstrap' | 'creds' | '2fa'>('loading');
   const [role, setRole] = useState<'Owner' | 'Support Staff'>('Owner');
   const [email, setEmail] = useState('');
@@ -57,6 +57,7 @@ export const AdminLoginPage: React.FC = () => {
     }
     setInMemoryAuthToken(res.data.token);
     loginAdmin(res.data.role);
+    await retryBootstrap();
     navigate('admin-dashboard');
   };
 
@@ -112,6 +113,7 @@ export const AdminLoginPage: React.FC = () => {
     }
     setInMemoryAuthToken(res.data.token);
     loginAdmin(res.data.role);
+    await retryBootstrap();
     navigate('admin-dashboard');
   };
 
