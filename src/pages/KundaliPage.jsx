@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HoroscopeWheel3D } from "../components/HoroscopeWheel3D";
 import { KundaliStickArtBg } from "../components/KundaliStickArtBg";
 import { StorefrontLayout } from "../components/StorefrontLayout";
@@ -28,7 +28,6 @@ const WORLD_CITIES = [
   { name: "Chandigarh", label: "Chandigarh, India", lat: 30.7333, lon: 76.7794 },
   { name: "Patna", label: "Patna, India", lat: 25.5941, lon: 85.1376 },
   { name: "Kochi", label: "Kochi, India", lat: 9.9312, lon: 76.2673 },
-  { name: "Kolkata", label: "Kolkata, India", lat: 22.5726, lon: 88.3639 },
   // International / Worldwide
   { name: "Kathmandu", label: "Kathmandu, Nepal", lat: 27.7172, lon: 85.324 },
   { name: "Pokhara", label: "Pokhara, Nepal", lat: 28.2096, lon: 83.9856 },
@@ -308,6 +307,55 @@ const NorthIndianChart = ({ result, scriptMode }) => {
   })}
     </svg>;
 };
+const findPresetCity = (query) => {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return null;
+  return WORLD_CITIES.find(
+    (c) => c.name.toLowerCase() === q || c.label.toLowerCase() === q
+  ) || null;
+};
+const resolvePlaceCoordinates = async (query, signal) => {
+  const q = String(query || "").trim();
+  if (q.length < 2) return null;
+  const preset = findPresetCity(q);
+  if (preset) {
+    return { lat: preset.lat, lon: preset.lon };
+  }
+  const tryOpenMeteo = async () => {
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`,
+      { signal }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const hit = data?.results?.[0];
+    if (hit && Number.isFinite(Number(hit.latitude)) && Number.isFinite(Number(hit.longitude))) {
+      return { lat: Number(hit.latitude), lon: Number(hit.longitude) };
+    }
+    return null;
+  };
+  const tryNominatim = async () => {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+      { signal, headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const hit = Array.isArray(data) ? data[0] : null;
+    if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+      return { lat: Number(hit.lat), lon: Number(hit.lon) };
+    }
+    return null;
+  };
+  try {
+    if (q.includes(",")) {
+      return (await tryNominatim()) || (await tryOpenMeteo());
+    }
+    return (await tryOpenMeteo()) || (await tryNominatim());
+  } catch {
+    return null;
+  }
+};
 const KundaliPage = () => {
   const { bookConsultation, consultants, consultationSlots, navigate, profile } = useStore();
   const [name, setName] = useState(profile.fullName && profile.fullName !== "Guest" ? profile.fullName : "");
@@ -328,25 +376,67 @@ const KundaliPage = () => {
   const [bookConsent, setBookConsent] = useState(true);
   const [bookingRef, setBookingRef] = useState(null);
   const [bookingError, setBookingError] = useState(null);
+  const geocodeReqRef = useRef(0);
+  const geocodeAbortRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      geocodeAbortRef.current?.abort();
+    };
+  }, []);
   const handleCityChange = (nextCity) => {
     setCityName(nextCity);
-    const preset = WORLD_CITIES.find((c) => c.name === nextCity);
+    const preset = findPresetCity(nextCity);
     if (preset) {
+      geocodeAbortRef.current?.abort();
       setCustomLat(String(preset.lat));
       setCustomLon(String(preset.lon));
+      return;
     }
+    if (nextCity.trim().length < 2) {
+      geocodeAbortRef.current?.abort();
+      setCustomLat("");
+      setCustomLon("");
+      return;
+    }
+    setCustomLat("");
+    setCustomLon("");
+    const reqId = ++geocodeReqRef.current;
+    geocodeAbortRef.current?.abort();
+    const controller = new AbortController();
+    geocodeAbortRef.current = controller;
+    const timer = setTimeout(async () => {
+      const coords = await resolvePlaceCoordinates(nextCity, controller.signal);
+      if (coords && reqId === geocodeReqRef.current) {
+        setCustomLat(coords.lat.toFixed(4));
+        setCustomLon(coords.lon.toFixed(4));
+      }
+    }, 450);
+    controller.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   };
-  const handleGenerate = (e) => {
+  const handleGenerate = async (e) => {
     e.preventDefault();
     setFormError(null);
     if (!dob || !tob) {
       setFormError("Please enter your date and time of birth.");
       return;
     }
-    const lat = Number(customLat);
-    const lon = Number(customLon);
-    if (!customLat.trim() || !customLon.trim() || Number.isNaN(lat) || Number.isNaN(lon)) {
-      setFormError("Please select a city or enter valid latitude and longitude.");
+    let latStr = customLat.trim();
+    let lonStr = customLon.trim();
+    let lat = Number(latStr);
+    let lon = Number(lonStr);
+    if ((!latStr || !lonStr || !Number.isFinite(lat) || !Number.isFinite(lon)) && cityName.trim()) {
+      const resolved = await resolvePlaceCoordinates(cityName);
+      if (resolved) {
+        lat = resolved.lat;
+        lon = resolved.lon;
+        latStr = lat.toFixed(4);
+        lonStr = lon.toFixed(4);
+        setCustomLat(latStr);
+        setCustomLon(lonStr);
+      }
+    }
+    if (!latStr || !lonStr || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setFormError("Please enter a valid place of birth or latitude and longitude.");
       return;
     }
     const result = computeKundali(dob, tob, lat, lon);
@@ -563,18 +653,19 @@ const KundaliPage = () => {
     required
     className="tabular-nums"
   />
-              <GlassSelect
-                label="Place of Birth (Global City Preset)"
+              <GlassInput
+                label="Place of Birth"
+                type="text"
+                list="kundali-world-cities"
+                placeholder="Enter any city, village, or place"
                 value={cityName}
                 onChange={(e) => handleCityChange(e.target.value)}
-              >
-                <option value="">Select city worldwide</option>
+              />
+              <datalist id="kundali-world-cities">
                 {WORLD_CITIES.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.label}
-                  </option>
+                  <option key={c.name} value={c.label} />
                 ))}
-              </GlassSelect>
+              </datalist>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
