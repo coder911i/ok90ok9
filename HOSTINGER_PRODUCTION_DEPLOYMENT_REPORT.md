@@ -228,4 +228,4 @@ All changes are in the local working directory only. Per restrictions: **no `git
 
 ### Git state
 
-All changes remain local. Temporary smoke scripts were removed. Commit/push has not been performed in this update; the user should review the deployment package and reports before any git operation or live upload.
+Local commit `c367fae` (`fix: harden checkout, PIN lookup, and admin bootstrap; add deployment package`) was created on `main`. Push was **not** performed: `ok90ok9` and `ok90ok` both have unrelated histories and reject a normal non-fast-forward push, and force-push is prohibited. The target remote/history strategy (push to `ok90ok9`, merge its handoff/PRD history, or use `ok90ok`) requires user confirmation before any push. Temporary smoke scripts were removed; the deployment package and checksums are committed.

@@ -115,7 +115,8 @@ The app is **CONDITIONALLY READY** rather than fully launch-ready because **two 
 
 ### Git / deployment state
 
+- Commit `c367fae` (`fix: harden checkout, PIN lookup, and admin bootstrap; add deployment package`) created on local `main`. Push **not** performed: both candidate remotes (`ok90ok9`, `ok90ok`) hold unrelated histories and reject a normal non-fast-forward push; force-push is prohibited. Confirm the target remote and history-merge strategy before pushing.
 - Temporary `_smoke_*.mjs`, `_inspect_boot.mjs`, and `_count_products.ts` scripts were removed.
-- Deployment package and checksums are in `deployment/hostinger/`.
+- Deployment package and checksums committed in `deployment/hostinger/`.
 - Reports: this file and `HOSTINGER_PRODUCTION_DEPLOYMENT_REPORT.md`.
-- Commit/push status is recorded in the final handoff; no live deployment or external credential changes were made.
+- No live deployment or external credential changes were made.
