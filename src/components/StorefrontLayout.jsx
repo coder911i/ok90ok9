@@ -859,57 +859,30 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           <div className="lg:hidden px-4 py-3.5 bg-white border-t border-[#E8E0D4] shadow-xl space-y-3 max-h-[82vh] overflow-y-auto">
             {/* Primary Navigation Links */}
             <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18]">
-              {[
-                { label: "Shop All Products", route: "shop" },
-                { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
-                { label: "Free Kundali Maker", route: "kundali" },
-                { label: "Learn / Knowledge Journal", route: "journal" },
-                { label: "Product on Demand", route: "product-on-demand" }
-              ].map((item) => {
-                const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
-                return (
-                  <button
-                    key={item.route}
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
-                    }}
-                    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
-                  >
-                    <span>{item.label}</span>
-                    <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
-                      chevron_right
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Collapsible Browse Collections — Placed below, opens ONLY when tapped */}
+              {/* Collapsible Browse Collections — Top of drawer, opens ONLY when tapped */}
               {visibleCategories.length > 0 && (
-                <div className="py-1">
+                <div>
                   <button
                     type="button"
                     onClick={() => setMobileCollectionsExpanded((prev) => !prev)}
                     aria-expanded={mobileCollectionsExpanded}
-                    className="w-full py-2.5 flex items-center justify-between cursor-pointer text-[#8B4726] font-semibold hover:text-[#70381C] transition-colors"
+                    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${
+                      mobileCollectionsExpanded ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"
+                    }`}
                   >
-                    <span className="flex items-center gap-2 text-[13.5px]">
-                      <span className="material-symbols-outlined text-[18px]">category</span>
-                      <span>Browse Collections</span>
-                    </span>
+                    <span>Browse Collections</span>
                     <span
-                      className={`material-symbols-outlined text-[19px] transition-transform duration-200 text-[#8B4726] ${
-                        mobileCollectionsExpanded ? "rotate-180" : ""
+                      className={`material-symbols-outlined text-[16px] text-[#9A9086] transition-transform duration-200 ${
+                        mobileCollectionsExpanded ? "rotate-90 text-[#8B4726]" : ""
                       }`}
                       aria-hidden="true"
                     >
-                      expand_more
+                      chevron_right
                     </span>
                   </button>
 
                   {mobileCollectionsExpanded && (
-                    <div className="mt-1 pl-2.5 pr-1 pb-2 flex flex-col gap-2.5 max-h-[300px] overflow-y-auto border-l-2 border-[#DFCEB0] ml-2 animate-in fade-in duration-150">
+                    <div className="mt-1 pl-2.5 pr-1 pb-2.5 flex flex-col gap-2.5 max-h-[300px] overflow-y-auto border-l-2 border-[#DFCEB0] ml-2 animate-in fade-in duration-150">
                       {visibleCategories.map((c) => (
                         <div key={c.id} className="flex flex-col gap-1 border-b border-[#F2EAE0] pb-2 last:border-b-0">
                           <button
@@ -946,6 +919,32 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                   )}
                 </div>
               )}
+
+              {[
+                { label: "Shop All Products", route: "shop" },
+                { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
+                { label: "Free Kundali Maker", route: "kundali" },
+                { label: "Learn / Knowledge Journal", route: "journal" },
+                { label: "Product on Demand", route: "product-on-demand" }
+              ].map((item) => {
+                const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
+                    }}
+                    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+                  >
+                    <span>{item.label}</span>
+                    <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
+                      chevron_right
+                    </span>
+                  </button>
+                );
+              })}
 
               {[
                 { label: "About Us", route: "about" },
