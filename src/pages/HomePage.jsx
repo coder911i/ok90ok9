@@ -215,10 +215,10 @@ const HomePage = () => {
           <section className="relative w-full min-h-[480px] sm:min-h-[540px] lg:min-h-[620px] rounded-none bg-[#4A0B0F] overflow-hidden flex items-center justify-center border-b border-[#C8A14D]/60">
             <HeroBrandShowcase />
 
-            {/* Tight center-only deep maroon scrim so surrounding Shri Yantra stays vivid at full opacity while text reads sharply */}
+            {/* Balanced translucent deep-maroon scrim so Shri Yantra stays visible while text reads cleanly without harsh background contrast */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_54%_64%_at_center,rgba(56,8,12,0.74)_0%,rgba(56,8,12,0.36)_58%,rgba(56,8,12,0)_100%)]"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_84%_at_center,rgba(44,6,9,0.72)_0%,rgba(44,6,9,0.58)_48%,rgba(44,6,9,0.34)_82%,rgba(44,6,9,0.22)_100%)]"
             />
 
             <div className="pointer-events-none relative z-10 max-w-[1360px] w-full mx-auto px-5 sm:px-10 lg:px-12 py-12 sm:py-16 flex flex-col items-center justify-center text-center">
