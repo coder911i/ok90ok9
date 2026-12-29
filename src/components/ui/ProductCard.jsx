@@ -1,6 +1,7 @@
 import { formatINR, INITIAL_SHIPPING_RULE } from "../../data/seedData";
 import { CornerMandala } from "../ShopByRashiBanner";
 import { SmartImage } from "../SmartImage";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "../SubcategoryIcon";
 
 const ProductCard = ({
   product,
@@ -64,7 +65,7 @@ const ProductCard = ({
 
         {/* Top-left Category Badge */}
         <span className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-white/95 text-[#8B4726] border border-[#E6D7BE] text-[9.5px] sm:text-[10px] font-label font-semibold uppercase tracking-[0.09em] shadow-[0_1px_4px_rgba(34,28,24,0.08)] max-w-[72%] truncate">
-          {outOfStock ? "Out of Stock" : product.category}
+          {outOfStock ? "Out of Stock" : getCategoryDisplayName(product.category)}
         </span>
 
         {/* Wishlist Toggle */}
@@ -88,6 +89,11 @@ const ProductCard = ({
           <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#5A8759] text-white text-[10px] font-label font-semibold tabular-nums">
             -{discPct}%
           </span>
+        )}
+
+        {/* Namastubhyam™ logo on Pooja Essentials products */}
+        {isNamastubhyamProduct(product.category) && (
+          <NamastubhyamLogoBadge className="absolute bottom-2.5 right-2.5 z-20 w-14 h-10 sm:w-16 sm:h-11" />
         )}
       </div>
 

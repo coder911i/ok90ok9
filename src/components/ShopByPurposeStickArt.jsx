@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { CornerMandala, StarSparkle } from "./ShopByRashiBanner";
+import { getCategoryDisplayName } from "./SubcategoryIcon";
 import shaligramVishnuImg from "../assets/images/purpose_shaligram_vishnu_1798458001291.jpg";
 import shivaAltarImg from "../assets/images/purpose_shiva_altar_1798458002153.jpg";
 import dattatreyaGraceImg from "../assets/images/purpose_dattatreya_grace_1798458001345.jpg";
@@ -15,7 +16,7 @@ const EditorialImageIllustration = ({ src, alt, positionClass = "object-center",
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading="eager"
       decoding="async"
       referrerPolicy="no-referrer"
       className={`w-full h-full object-cover ${positionClass} ${scaleClass} transition-transform duration-500 ease-out group-hover:scale-[1.06]`}
@@ -290,7 +291,7 @@ const ShopByPurposeStickArt = ({
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-1.5 text-[11px] font-label text-[#8B4726] pt-1 w-full min-w-0 tabular-nums border-t border-[#F2EAE0]">
-                    <span className="truncate">{item.category}</span>
+                    <span className="truncate">{getCategoryDisplayName(item.category)}</span>
                     {count > 0 && (
                       <>
                         <span aria-hidden="true">·</span>

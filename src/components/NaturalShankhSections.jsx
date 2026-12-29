@@ -10,8 +10,10 @@ import bentoShankhWatercolor from "../assets/images/bento_shankh_watercolor_1798
 import bentoRudrakshaWatercolor from "../assets/images/bento_rudraksha_watercolor_1798459472970.jpg";
 import bentoTulsiWatercolor from "../assets/images/bento_tulsi_watercolor_1798459473711.jpg";
 import { formatINR } from "../data/seedData";
+import { DhoopSticksCorner } from "./DhoopSticksCorner";
 import { HeritageSectionBackdrop } from "./HeritageSectionBackdrop";
 import { SmartImage } from "./SmartImage";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "./SubcategoryIcon";
 import { ProductCard } from "./ui/ProductCard";
 const TRUST_MARQUEE_ITEMS = [
   "100% Authentic Origin",
@@ -38,7 +40,7 @@ const TrustMarqueeStrip = () => <div className="w-full bg-[#FDFBF5] border-y bor
 const CIRCULAR_COLLECTIONS = [
   { label: "Nepal Rudraksh", imageKey: "rudraksha", category: "Rudraksh" },
   { label: "Devotional Mists", imageKey: "pujaVastu", category: "Sacred Devotional Mist" },
-  { label: "Pooja Essentials", imageKey: "pujaVastu", category: "Pooja Essentials" },
+  { label: "Namastubhyam", imageKey: "pujaVastu", category: "Pooja Essentials" },
   { label: "Bracelets", imageKey: "tulsiMala", category: "Bracelets" },
   { label: "Tulsi & Malas", imageKey: "tulsiMala", category: "Tulsi & Wood Malas" },
   { label: "Shivling", imageKey: "pujaVastu", category: "Shivling" },
@@ -186,9 +188,12 @@ const BestsellersShowcaseCarousel = ({
                       aria-hidden="true"
                       className="absolute inset-0 bg-gradient-to-t from-[#1A130D]/90 via-[#1A130D]/28 to-[#1A130D]/8 transition-opacity duration-300"
                     />
+                    {isNamastubhyamProduct(prod.category) && (
+                      <NamastubhyamLogoBadge className="absolute top-2.5 right-2.5 z-10 w-12 h-8" />
+                    )}
                     <div className="absolute inset-x-0 bottom-0 p-4 flex flex-col gap-1 text-white">
                       <div className="flex items-center gap-1.5 text-[11px] font-label text-[#E8DFD1] tracking-[0.02em]">
-                        <span className="truncate max-w-[65%]">{prod.category}</span>
+                        <span className="truncate max-w-[65%]">{getCategoryDisplayName(prod.category)}</span>
                         {discountPct >= 5 && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -287,12 +292,16 @@ const FeaturedProductsCarousel = ({
 };
 const ExploreCollectionsBento = ({ onNavigateShop }) => {
   return (
-    <section className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-      <h2 className="font-headline text-[32px] sm:text-[42px] leading-[1.14] font-normal text-[#221C18] text-center mb-8 sm:mb-10">
-        Explore AstroLogical Solutions™
-      </h2>
+    <section className="relative max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+      <div className="relative flex flex-col items-center justify-center mb-8 sm:mb-10 px-16 sm:px-28 lg:px-36">
+        <DhoopSticksCorner className="absolute -bottom-3 -left-1 sm:-bottom-5 sm:left-2 lg:left-4 w-[76px] h-[78px] sm:w-[116px] sm:h-[120px] lg:w-[132px] lg:h-[136px] -scale-x-100 z-10" />
+        <h2 className="font-headline text-[30px] sm:text-[42px] leading-[1.14] font-normal text-[#221C18] text-center">
+          Explore AstroLogical Solutions™
+        </h2>
+        <DhoopSticksCorner className="absolute -bottom-3 -right-1 sm:-bottom-5 sm:right-2 lg:right-4 w-[76px] h-[78px] sm:w-[116px] sm:h-[120px] lg:w-[132px] lg:h-[136px] z-10" />
+      </div>
 
-      {/* Row 1: 3 Equal Rounded Landscape Cards with Heritage Watercolor Illustrations */}
+      {/* Row 1: 3 Equal Rounded Landscape Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mb-4 sm:mb-5">
         {[
           {
@@ -323,7 +332,7 @@ const ExploreCollectionsBento = ({ onNavigateShop }) => {
             <img
               src={card.src}
               alt={card.lines.join(" ")}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               referrerPolicy="no-referrer"
               className={`absolute inset-0 w-full h-full ${card.imgClass}`}
@@ -386,7 +395,7 @@ const ExploreCollectionsBento = ({ onNavigateShop }) => {
           <img
             src={bentoTulsiWatercolor}
             alt="Tulsi & Wood Malas"
-            loading="lazy"
+            loading="eager"
             decoding="async"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-[1.04]"
@@ -483,7 +492,7 @@ const HorizontalOriginJourneyCard = () => {
     src={journeySourcing2d}
     alt="2D stick-art illustration of artisans gathering natural Rudraksha and sacred specimens"
     className="w-full h-full object-cover"
-    loading="lazy"
+    loading="eager"
     decoding="async"
   />
                 </div>
@@ -511,7 +520,7 @@ const HorizontalOriginJourneyCard = () => {
     src={journeySelection2d}
     alt="2D stick-art illustration of specialists inspecting Rudraksha, conch shells, and gemstones"
     className="w-full h-full object-cover"
-    loading="lazy"
+    loading="eager"
     decoding="async"
   />
                 </div>
@@ -534,7 +543,7 @@ const HorizontalOriginJourneyCard = () => {
     src={journeyProcess2d}
     alt="2D stick-art step-by-step diagram showing cleansing, weighing, sun-drying, and safe packing"
     className="w-full h-full object-cover"
-    loading="lazy"
+    loading="eager"
     decoding="async"
   />
                 </div>
@@ -568,7 +577,7 @@ const HorizontalOriginJourneyCard = () => {
     src={journeyHandpicked2d}
     alt="2D stick-art illustration of founder hand-picking a natural shankh and mala"
     className="w-full h-full object-cover"
-    loading="lazy"
+    loading="eager"
     decoding="async"
   />
                 </div>
@@ -596,7 +605,7 @@ const HorizontalOriginJourneyCard = () => {
     src={journeyStudio2d}
     alt="2D stick-art illustration of a warm studio counter handing a parcel to visitors"
     className="w-full h-full object-cover"
-    loading="lazy"
+    loading="eager"
     decoding="async"
   />
                 </div>
@@ -775,7 +784,7 @@ const AuthenticVsTreatedSection = () => {
               <img
                 src={spec.leftSrc}
                 alt={spec.leftTitle}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-full h-full object-contain"
               />
@@ -809,7 +818,7 @@ const AuthenticVsTreatedSection = () => {
               <img
                 src={spec.rightSrc}
                 alt={`${spec.rightTitle} inspection indicator`}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-full h-full object-contain opacity-90 contrast-105"
               />

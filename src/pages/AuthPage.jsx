@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { DhoopSticksCorner } from "../components/DhoopSticksCorner";
 import { StickArt3DScene } from "../components/StickArt3DScene";
 import { StorefrontLayout } from "../components/StorefrontLayout";
 import { GlassButton } from "../components/ui/GlassButton";
@@ -175,7 +176,8 @@ const AuthPage = () => {
 
         <div className="relative z-10 max-w-[1040px] w-full mx-auto">
           {profile.isSignedIn ? (
-            <div className="max-w-lg mx-auto rounded-[22px] border border-[#DFCEB0] bg-white shadow-[0_24px_60px_-24px_rgba(34,28,24,0.22)] p-7 sm:p-9 flex flex-col gap-4 items-center text-center animate-fade-up">
+            <div className="relative max-w-lg mx-auto rounded-[22px] border border-[#DFCEB0] bg-white shadow-[0_24px_60px_-24px_rgba(34,28,24,0.22)] p-7 sm:p-9 flex flex-col gap-4 items-center text-center animate-fade-up overflow-hidden">
+              <DhoopSticksCorner className="absolute bottom-1 right-2 w-[66px] h-[68px] sm:w-[78px] sm:h-[80px] opacity-90" />
               <StickArt3DScene variant="welcome" compact />
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF4EE] text-[#3E663D] px-3 py-1 font-label text-[11px] font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -187,7 +189,7 @@ const AuthPage = () => {
               <p className="font-body text-[13.5px] text-[#5E554D]">
                 Method: {profile.authProvider} · {profile.phone || profile.email}
               </p>
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <div className="relative z-10 flex flex-wrap justify-center gap-3 pt-2">
                 <GlassButton variant="primary" size="md" onClick={() => navigate("profile")}>
                   Open My Account
                 </GlassButton>
@@ -206,6 +208,10 @@ const AuthPage = () => {
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-4 rounded-[18px] border border-[#C3A362]/20"
+                />
+                <DhoopSticksCorner
+                  variant="dark"
+                  className="absolute top-3 right-3 sm:top-4 sm:right-4 w-[70px] h-[72px] sm:w-[86px] sm:h-[88px] z-[5]"
                 />
 
                 <div className="relative z-10 flex flex-col items-center gap-1.5">

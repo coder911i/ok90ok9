@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QuickViewModal } from "../components/QuickViewModal";
 import { StorefrontLayout } from "../components/StorefrontLayout";
+import { SubcategoryIcon, getCategoryDisplayName } from "../components/SubcategoryIcon";
 import { CouponBadgeStrip, formatCouponBenefit, getActiveCoupons } from "../components/ui/CouponBadgeStrip";
 import { GlassButton } from "../components/ui/GlassButton";
 import { GlassInput, GlassSelect } from "../components/ui/GlassInput";
 import { ProductCard } from "../components/ui/ProductCard";
 import { useStore } from "../context/StoreContext";
 import { formatINR } from "../data/seedData";
+import { applySeoHead } from "../services/analytics";
 const ShopPage = () => {
   const {
     products,
@@ -38,7 +40,39 @@ const ShopPage = () => {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const visibleCategories = categories.filter((c) => c.visible).sort((a, b) => a.order - b.order);
   const categoryOptions = ["All", ...visibleCategories.map((c) => c.id)];
-  const activeCategoryConfig = visibleCategories.find((c) => c.id === selectedCategoryFilter);
+  const activeCategoryConfig = visibleCategories.find(
+    (c) =>
+      c.id === selectedCategoryFilter ||
+      c.slug === selectedCategoryFilter ||
+      (selectedCategoryFilter?.toLowerCase() === "namastubhyam" && c.id === "Pooja Essentials")
+  );
+  const isNamastubhyam = activeCategoryConfig?.id === "Pooja Essentials";
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawHash = window.location.hash || "";
+    if (/pooja-essentials/i.test(rawHash) && selectedCategoryFilter !== "Pooja Essentials") {
+      setSelectedCategoryFilter("Pooja Essentials");
+    }
+  }, [selectedCategoryFilter, setSelectedCategoryFilter]);
+
+  useEffect(() => {
+    const label = activeCategoryConfig
+      ? getCategoryDisplayName(activeCategoryConfig.id, visibleCategories)
+      : "All Spiritual Collections";
+    applySeoHead({
+      title:
+        isNamastubhyam
+          ? "Namastubhyam™ — Registered Pooja Essentials | AstroLogical Solutions"
+          : `${label} | AstroLogical Solutions`,
+      description:
+        isNamastubhyam
+          ? "Shop Namastubhyam™ registered pooja essentials including Jyotirlinga dhoop sticks, natural hawan kunds, yantras, and Gomti Chakras with pan-India delivery."
+          : activeCategoryConfig?.description ||
+            "Shop authentic Rudraksh, malas, bracelets, shankh, Shivling, Shaligram, Namastubhyam pooja essentials, and gemstones.",
+      canonicalPath: activeCategoryConfig ? `shop?category=${activeCategoryConfig.slug}` : "shop"
+    });
+  }, [activeCategoryConfig, isNamastubhyam, visibleCategories]);
   const activeCoupons = useMemo(() => getActiveCoupons(coupons), [coupons]);
   const getCouponHint = (price) => {
     const eligible = activeCoupons.find((c) => price >= (c.minOrderValue || 0));
@@ -133,20 +167,36 @@ const ShopPage = () => {
             {selectedCategoryFilter !== "All" && <>
                 <span aria-hidden="true">/</span>
                 <span className="text-[#221C18] font-semibold">
-                  {activeCategoryConfig?.label || selectedCategoryFilter}
+                  {activeCategoryConfig?.label || getCategoryDisplayName(selectedCategoryFilter, visibleCategories)}
                 </span>
               </>}
           </nav>
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <h1 className="font-display text-[28px] sm:text-[34px] leading-tight text-[#221C18] font-semibold tracking-[-0.015em]">
-                {collectionHeading}
-              </h1>
-              <p className="font-body text-[13px] text-[#625B54] mt-1 tabular-nums">
-                Showing {filtered.length} {filtered.length === 1 ? "item" : "items"}
-                {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""} · Inclusive of GST &amp; transparent provenance
-              </p>
+            <div className="flex items-center gap-4 min-w-0">
+              {isNamastubhyam && (
+                <div className="relative w-16 h-12 sm:w-28 sm:h-[72px] rounded-[10px] overflow-hidden border-[1.5px] border-[#C3A362] bg-black shrink-0 shadow-[0_6px_18px_-8px_rgba(34,28,24,0.4)]">
+                  <img
+                    src="/assets/aistudio/namas_e096ba48.jpeg"
+                    alt="Namastubhyam™"
+                    className="w-full h-full object-cover object-[50%_40%] scale-[1.15]"
+                  />
+                </div>
+              )}
+              <div className="min-w-0">
+                {isNamastubhyam && (
+                  <span className="inline-block font-label text-[10px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold mb-0.5">
+                    Registered Brand · Sacred Pooja Essentials
+                  </span>
+                )}
+                <h1 className="font-display text-[28px] sm:text-[34px] leading-tight text-[#221C18] font-semibold tracking-[-0.015em]">
+                  {isNamastubhyam && !selectedSubcategoryFilter && !selectedFeaturedGroup ? "Namastubhyam™" : collectionHeading}
+                </h1>
+                <p className="font-body text-[13px] text-[#625B54] mt-1 tabular-nums">
+                  Showing {filtered.length} {filtered.length === 1 ? "item" : "items"}
+                  {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""} · Inclusive of GST &amp; transparent provenance
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
@@ -228,9 +278,12 @@ const ShopPage = () => {
     key={sub}
     type="button"
     onClick={() => setSelectedSubcategoryFilter(sub)}
-    className={`px-3 py-1 text-[11.5px] font-label border rounded-[3px] transition-colors cursor-pointer ${selectedSubcategoryFilter === sub ? "bg-[#221C18] text-white border-[#221C18]" : "bg-white text-[#4A443E] border-[#D5CEC2] hover:border-[#221C18]"}`}
+    className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-[11.5px] font-label border rounded-[5px] transition-colors cursor-pointer ${selectedSubcategoryFilter === sub ? "bg-[#221C18] text-white border-[#221C18]" : "bg-white text-[#4A443E] border-[#D5CEC2] hover:border-[#221C18]"}`}
   >
-                      {sub}
+                      <span className="w-[20px] h-[20px] rounded-[4px] bg-[#FDFBF5] border border-[#E6DAC7] flex items-center justify-center shrink-0">
+                        <SubcategoryIcon name={sub} className="w-[16px] h-[16px]" />
+                      </span>
+                      <span>{sub}</span>
                     </button>)}
                 </>}
             </div>}

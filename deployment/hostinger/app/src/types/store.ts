@@ -1,0 +1,797 @@
+export type PageRoute =
+  | 'auth'
+  | 'payment-status'
+  | 'not-found'
+  | 'home'
+  | 'shop'
+  | 'product'
+  | 'cart'
+  | 'wishlist'
+  | 'orders'
+  | 'profile'
+  | 'contact'
+  | 'faq'
+  | 'navagraha'
+  | 'solar-system'
+  | 'numerology'
+  | 'vastu'
+  | 'astrology'
+  | 'kundali'
+  | 'about'
+  | 'product-on-demand'
+  | 'legal'
+  | 'journal'
+  | 'article'
+  | 'admin-login'
+  | 'admin-dashboard'
+  | 'admin-products'
+  | 'admin-orders'
+  | 'admin-payments'
+  | 'admin-customers'
+  | 'admin-cms'
+  | 'admin-reports'
+  | 'admin-sales'
+  | 'admin-settings';
+
+export type LegalDocKey = 'privacy' | 'terms' | 'shipping' | 'refund' | 'business-gst';
+
+export type ProductCategory =
+  | 'Rudraksh'
+  | 'Shivling'
+  | 'Shankh & Sea Shells'
+  | 'Shaligram'
+  | 'Gemstones'
+  | 'Crystals'
+  | 'Bracelets'
+  | 'Vastu Shashtra Products'
+  | 'Pooja Essentials'
+  | 'Sacred Devotional Mist'
+  | 'Tulsi & Wood Malas';
+
+export type FeaturedGroupName =
+  | 'Premium Rudraksh'
+  | 'Special Gemstone Bracelets'
+  | 'Exclusive Pooja Products'
+  | 'AMMOGH™ Premium Collection';
+
+export type StockStatus = 'in_stock' | 'limited_stock' | 'out_of_stock' | 'pre_order';
+export type PublishStatus = 'published' | 'draft' | 'hidden';
+
+export type ImageKey =
+  | 'rudraksha'
+  | 'yellowSapphire'
+  | 'blueSapphire'
+  | 'shriYantra'
+  | 'shankh'
+  | 'heroNavagraha'
+  | 'tulsiMala'
+  | 'crystalTree';
+
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  label: string;
+  mukhi?: number;
+  beadSizeMm?: number;
+  braceletSize?: 'S' | 'M' | 'L' | 'XL' | 'Custom';
+  customSizeCharge?: number;
+  mounting?: string;
+  color?: string;
+  material?: string;
+  weight?: string;
+  mrp: number;
+  price: number;
+  stock: number;
+  reservedStock?: number;
+  imageKey: ImageKey;
+  imageUrl?: string;
+  available: boolean;
+}
+
+export interface ProductMediaItem {
+  id?: string;
+  label: string;
+  imageKey: ImageKey;
+  url?: string;
+  alt?: string;
+  caption: string;
+  isPrimary?: boolean;
+  order?: number;
+}
+
+export interface ProductFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export interface ProductOptionDefinition {
+  id: string;
+  name: string;
+  type: 'select' | 'size' | 'color' | 'text';
+  values: string[];
+  required: boolean;
+}
+
+export type Product3DStatus = 'none' | 'generating' | 'draft' | 'approved' | 'rejected' | 'failed';
+
+export interface Product3DAsset {
+  status: Product3DStatus;
+  modelUrl?: string;
+  sourceImageUrl?: string;
+  provider?: string;
+  jobId?: string;
+  notes?: string;
+  generatedAt?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  subtitle: string;
+  brand?: string;
+  category: ProductCategory;
+  subcategory: string;
+  graha: string;
+  mrp: number;
+  price: number;
+  gstPercent: number;
+  offerValidUntil?: string;
+  stock: number;
+  stockStatus: StockStatus;
+  publishStatus: PublishStatus;
+  minQty: number;
+  maxQty: number;
+  isBestSeller?: boolean;
+  isNewArrival?: boolean;
+  featuredGroup?: FeaturedGroupName;
+  tags: string[];
+  relatedIds: string[];
+  labStandard: string;
+  certNumber: string;
+  certificateAvailable: boolean;
+  certificateLab?: string;
+  certificateDate?: string;
+  certificateSummary?: string;
+  certificateUrl?: string;
+  lowStockThreshold?: number;
+  authenticity: {
+    identification: string;
+    naturalStatus: 'Natural' | 'Lab-Grown' | 'Treated' | 'Untreated' | 'Handcrafted';
+    source: string;
+    testingInfo: string;
+  };
+  imageKey: ImageKey;
+  imageUrl?: string;
+  gallery: ProductMediaItem[];
+  threeModelKind?: 'rudraksha' | 'yantra' | 'gemstone' | 'crystal';
+  model3d?: Product3DAsset;
+  customOptions?: ProductOptionDefinition[];
+  isDemo?: boolean;
+  slug?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  description: string;
+  variants: ProductVariant[];
+  faqs?: ProductFaqItem[];
+  specifications: {
+    type?: string;
+    size?: string;
+    length?: string;
+    weight?: string;
+    colour?: string;
+    material?: string;
+    shape?: string;
+    beadSize?: string;
+    beadCount?: string;
+    packageContents?: string;
+    origin?: string;
+    energized?: string;
+    customFields?: { label: string; value: string }[];
+  };
+}
+
+export interface CartItem {
+  lineId: string;
+  productId: string;
+  variantId?: string;
+  sku: string;
+  variantLabel: string;
+  mukhi?: number;
+  beadSizeMm?: number;
+  braceletSize?: 'S' | 'M' | 'L' | 'XL' | 'Custom';
+  customBraceletInches?: string;
+  customSizeCharge?: number;
+  selectedOptions?: Record<string, string>;
+  quantity: number;
+  unitPrice: number;
+  unitMrp: number;
+  energizeRequested: boolean;
+  imageKey: ImageKey;
+}
+
+export type OrderStatus =
+  | 'Order Placed'
+  | 'Order Confirmed'
+  | 'Processing'
+  | 'Packed'
+  | 'Shipped'
+  | 'Out for Delivery'
+  | 'Delivered'
+  | 'Cancelled'
+  | 'Return Requested';
+
+export type PaymentMethod = 'UPI' | 'Card' | 'NetBanking' | 'COD';
+export type PaymentStatus = 'Paid' | 'Pending Payment' | 'Pending COD' | 'Failed' | 'Refunded' | 'Partially Refunded';
+
+export interface OrderLineItem {
+  productId: string;
+  sku: string;
+  name: string;
+  variantLabel: string;
+  quantity: number;
+  unitPrice: number;
+  unitMrp: number;
+  customNotes?: string;
+  imageKey: ImageKey;
+}
+
+export interface ReturnReplacementRequest {
+  type: 'Return' | 'Replacement' | 'Cancellation';
+  reason: string;
+  photoNote?: string;
+  requestedAt: string;
+  reverseAwb?: string;
+  refundType?: 'Full' | 'Partial';
+  adminStatus: 'Pending Review' | 'Approved · Reverse Pickup Scheduled' | 'Approved · Refunded' | 'Rejected';
+}
+
+export interface OrderEmailLog {
+  id: string;
+  subject: string;
+  channel: 'Email' | 'WhatsApp' | 'SMS';
+  status: 'Sent' | 'Queued';
+  timestamp: string;
+}
+
+export interface Order {
+  id: string;
+  placedDate: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  destination: string;
+  pincode: string;
+  shippingAddressText: string;
+  billingAddressText: string;
+  productId: string;
+  productName: string;
+  subtitle: string;
+  items: OrderLineItem[];
+  quantity: number;
+  labCert: string;
+  courierName: string;
+  awb: string;
+  rescheduledDate?: string;
+  subtotal: number;
+  couponCode?: string;
+  couponDiscount: number;
+  firstSignInDiscount: number;
+  originalShippingFare?: number;
+  shippingFee: number;
+  codFee: number;
+  gstAmount: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  transactionId: string;
+  idempotencyKey?: string;
+  linkedPodId?: string;
+  status: OrderStatus;
+  fulfillmentNotes?: string;
+  returnRequest?: ReturnReplacementRequest;
+  emailLogs?: OrderEmailLog[];
+  timeline: { stage: OrderStatus; time: string; done: boolean }[];
+  imageKey: ImageKey;
+  createdAt?: string;
+}
+
+export interface PaymentLogEntry {
+  id: string;
+  orderId: string;
+  customerName: string;
+  method: PaymentMethod;
+  amount: number;
+  status: 'Captured' | 'Failed' | 'Refunded' | 'COD Pending';
+  gatewayRef: string;
+  timestamp: string;
+}
+
+export interface RefundRecord {
+  id: string;
+  orderId: string;
+  item: string;
+  amount: number;
+  type: 'Full' | 'Partial';
+  status: string;
+  expectedTimeline: string;
+}
+
+export interface Address {
+  id: string;
+  label: string;
+  street: string;
+  city: string;
+  state: string;
+  stateCode: string;
+  pincode: string;
+  isDefault: boolean;
+}
+
+export interface UserSession {
+  id: string;
+  device: string;
+  location: string;
+  lastActive: string;
+  current: boolean;
+}
+
+export interface UserProfile {
+  fullName: string;
+  phone: string;
+  email: string;
+  emailUpdates: boolean;
+  isSignedIn: boolean;
+  authProvider: 'Guest' | 'Google OAuth' | 'Mobile OTP' | 'Email & Password';
+  googleFirstDiscountEligible: boolean;
+  sessions: UserSession[];
+}
+
+export interface SupportTicketReply {
+  sender: 'Customer' | 'Studio Support';
+  message: string;
+  timestamp: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  name: string;
+  email: string;
+  orderId?: string;
+  message: string;
+  createdAt: string;
+  ticketStatus: 'open' | 'pending' | 'resolved' | 'closed';
+  status: 'Received' | 'In Review' | 'Resolved' | 'Closed';
+  replies: SupportTicketReply[];
+}
+
+export interface GrahaItem {
+  key: string;
+  name: string;
+  dotColorClass: string;
+  tag: string;
+  metal: string;
+  title: string;
+  desc: string;
+  mantra: string;
+  prodId: string;
+  prodName: string;
+  prodPrice: string;
+  imageKey: ImageKey;
+  orbitRadius: number;
+  orbitSpeed: number;
+  planetHex: string;
+}
+
+export interface JournalArticle {
+  id: string;
+  slug: string;
+  category: 'rudraksha' | 'gemstones' | 'rituals';
+  categoryLabel: string;
+  readTime: string;
+  title: string;
+  excerpt: string;
+  author: string;
+  reads: number;
+  status: 'Live' | 'Draft' | 'Scheduled';
+  featured?: boolean;
+  tags?: string[];
+  scheduledAt?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  contentHtml?: string;
+  imageKey: ImageKey;
+  imageUrl?: string;
+  relatedProductId: string;
+  sections: {
+    heading: string;
+    body: string;
+  }[];
+  callout: string;
+}
+
+export interface CustomerRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  ordersCount: number;
+  lifetimeValue: number;
+  tier: 'VIP Collector' | 'Verified' | 'Standard';
+  role: 'CUSTOMER' | 'SUPPORT' | 'ADMIN';
+}
+
+export interface ReviewModerationItem {
+  id: string;
+  productId: string;
+  customerName: string;
+  ratingValue: number;
+  rating: string;
+  comment: string;
+  photoNote?: string;
+  date: string;
+  verifiedPurchase: boolean;
+  helpfulCount: number;
+  featuredOnHome?: boolean;
+  adminReply?: string;
+  reports?: Array<{ id: string; reason: string; reportedAt: string }>;
+  status: 'Pending' | 'Approved' | 'Flagged';
+}
+
+export interface PromoCoupon {
+  code: string;
+  description: string;
+  type: 'percentage' | 'fixed' | 'free_shipping' | 'first_order';
+  discountPercent: number;
+  fixedAmount?: number;
+  minOrderValue: number;
+  usageLimit: number;
+  expiresAt: string;
+  categoryFilter?: ProductCategory;
+  redemptions: number;
+  active: boolean;
+}
+
+export type ConsultationServiceType = 'Astrology' | 'Numerology' | 'Mobile Numerology' | 'Vastu';
+export type ConsultationMode = 'Call' | 'Video' | 'In Person';
+
+export interface ConsultationService {
+  id: ConsultationServiceType;
+  title: string;
+  durationMinutes: number;
+  price: number;
+  modes: ConsultationMode[];
+  description: string;
+  deliverables: string[];
+  visible: boolean;
+}
+
+export interface ConsultantProfile {
+  id: string;
+  name: string;
+  expertise: ConsultationServiceType[];
+  languages: string[];
+  experienceYears: number;
+  bio: string;
+  imageKey: ImageKey;
+}
+
+export interface ConsultationSlot {
+  id: string;
+  timeLabel: string;
+  maxCapacity: number;
+  bookedCount: number;
+}
+
+export interface ConsultationBooking {
+  id: string;
+  service: ConsultationServiceType;
+  consultantId: string;
+  consultantName: string;
+  date: string;
+  slotLabel: string;
+  mode: ConsultationMode;
+  fee: number;
+  paymentMode: 'Online Gateway' | 'Enquiry Only';
+  paymentStatus: 'Paid' | 'Enquiry Pending';
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  birthDetails: {
+    birthDate: string;
+    birthTime: string;
+    birthPlace: string;
+    question: string;
+    privacyConsent: boolean;
+  };
+  isCustomRequest?: boolean;
+  customNotes?: string;
+  status: 'Confirmed' | 'Pending Admin Review' | 'Rescheduled' | 'Completed' | 'Cancelled';
+  feedbackRating?: number;
+  feedbackComment?: string;
+  createdAt: string;
+}
+
+export interface ProductOnDemandRequest {
+  id: string;
+  customerName: string;
+  phone: string;
+  email: string;
+  productTitle: string;
+  category: ProductCategory;
+  desiredMaterial: string;
+  sizeSpec: string;
+  quantity: number;
+  budgetRange: string;
+  referenceImageUrl?: string;
+  description: string;
+  status: 'Pending Review' | 'Quoted' | 'Approved & In Production' | 'Declined';
+  quotedPrice?: number;
+  estimatedTimeline?: string;
+  adminNotes?: string;
+  customerDecision?: 'accepted' | 'declined';
+  declineReason?: string;
+  linkedOrderId?: string;
+  createdAt: string;
+}
+
+export interface CategoryConfig {
+  id: ProductCategory;
+  slug: string;
+  label: string;
+  description: string;
+  subcategories: string[];
+  imageKey: ImageKey;
+  imageUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  isHomeTile?: boolean;
+  visible: boolean;
+  order: number;
+}
+
+export interface HeroConfig {
+  badge: string;
+  headline: string;
+  description: string;
+  primaryCtaLabel: string;
+  secondaryCtaLabel: string;
+  show3D: boolean;
+  visible: boolean;
+}
+
+export interface ScheduledBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaRoute: PageRoute;
+  imageKey: ImageKey;
+  startDate: string;
+  endDate: string;
+  active: boolean;
+}
+
+export interface AnnouncementItem {
+  id: string;
+  text: string;
+  linkLabel?: string;
+  linkRoute?: PageRoute;
+  active: boolean;
+}
+
+export interface ContactSubmission {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  submittedAt: string;
+  status: 'Unread' | 'Reviewed' | 'Converted to Ticket';
+}
+
+export interface WhyChooseUsPoint {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+  visible: boolean;
+}
+
+export interface WhatsAppConfig {
+  enabled: boolean;
+  phoneNumber: string;
+  defaultMessage: string;
+  supportHours: string;
+}
+
+export interface NewsletterSubscriber {
+  email: string;
+  topics: string[];
+  consentAccepted: boolean;
+  subscribedAt: string;
+  status: 'Active' | 'Unsubscribed';
+}
+
+export interface FaqItem {
+  id: string;
+  category: string;
+  question: string;
+  answer: string;
+  visible: boolean;
+}
+
+export interface ShippingRule {
+  freeShippingThreshold: number;
+  northZoneRate: number;
+  restOfIndiaRate: number;
+  remoteZoneRate: number;
+  codCharge: number;
+  codMaxOrderValue: number;
+}
+
+export interface SeoConfigEntry {
+  route: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords?: string;
+  canonicalSlug: string;
+}
+
+export interface StudioSettings {
+  businessLegalName: string;
+  gstin: string;
+  defaultGstPercent: number;
+  supportEmail: string;
+  supportPhone: string;
+  shippingSla: string;
+  dispatchAddress: string;
+  googleBusinessReviewUrl?: string;
+  googleBusinessPlaceName?: string;
+  notificationTemplates: {
+    orderConfirmSms: string;
+    whatsappDispatch: string;
+    consultationReminder: string;
+  };
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actor?: string;
+  action: string;
+}
+
+export interface PromotionalPopupConfig {
+  enabled: boolean;
+  couponCode: string;
+  title: string;
+  description: string;
+  discountText: string;
+  bannerImageKey: ImageKey;
+  bannerImageUrl?: string;
+  ctaLabel: string;
+  ctaRoute: PageRoute;
+  startsAt?: string;
+  endsAt?: string;
+  frequency: 'once_per_session' | 'once_per_day' | 'always';
+  updatedAt?: string;
+}
+
+export interface InventoryLedgerEntry {
+  id: string;
+  productId: string;
+  variantId?: string;
+  sku: string;
+  productName: string;
+  delta: number;
+  previousStock: number;
+  newStock: number;
+  reason: string;
+  actor: string;
+  createdAt: string;
+}
+
+export interface PinServiceabilityResult {
+  pincode: string;
+  serviceable: boolean;
+  city: string;
+  state: string;
+  stateCode: string;
+  estimatedDays: number;
+  estimatedDateLabel: string;
+  originalFare?: number;
+  roundedFare?: number;
+  shippingFee: number;
+  roundingSource?: 'shiprocket' | 'zone_rule';
+  codAvailable: boolean;
+  codFee: number;
+  courierName: string;
+  dispatchSla: string;
+  message: string;
+}
+
+export interface InHouseSaleItem {
+  productId?: string;
+  sku: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface InHouseSale {
+  id: string;
+  invoiceNo: string;
+  saleDate: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  salesChannel: 'Walk-in Studio' | 'Phone Order' | 'WhatsApp' | 'Instagram' | 'Manual Website';
+  items: InHouseSaleItem[];
+  subtotal: number;
+  discountAmount: number;
+  taxPercent: number;
+  taxAmount: number;
+  totalAmount: number;
+  paymentMethod: PaymentMethod | 'Cash';
+  paymentStatus: 'Paid' | 'Pending' | 'Partially Paid' | 'Refunded';
+  deductInventory?: boolean;
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface SalesPartner {
+  id: string;
+  name: string;
+  businessName?: string;
+  contactPhone: string;
+  contactEmail: string;
+  partnerType: 'Outsourced Seller' | 'Affiliate' | 'Reseller' | 'Temple / Studio Partner';
+  commissionType: 'percentage' | 'fixed';
+  commissionRate: number;
+  status: 'Active' | 'Paused';
+  createdAt: string;
+}
+
+export interface OutsourcedSale {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  orderRef: string;
+  saleDate: string;
+  customerName?: string;
+  itemSummary: string;
+  grossAmount: number;
+  commissionType: 'percentage' | 'fixed';
+  commissionRate: number;
+  commissionAmount: number;
+  netPayableToPartner: number;
+  orderStatus: 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Returned';
+  settlementStatus: 'Unsettled' | 'Partially Settled' | 'Settled';
+  payoutId?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface PartnerPayout {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  referenceNo: string;
+  amount: number;
+  payoutDate: string;
+  method: 'Bank Transfer (NEFT/IMPS)' | 'UPI' | 'Cheque' | 'Cash';
+  saleIds: string[];
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+}

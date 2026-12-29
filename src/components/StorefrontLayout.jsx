@@ -17,11 +17,13 @@ import {
 import { useLanguage } from "../context/LanguageContext";
 import { useStore } from "../context/StoreContext";
 import { formatINR } from "../data/seedData";
+import { AmbientDhoopSmoke } from "./AmbientDhoopSmoke";
 import { CartDrawer } from "./CartDrawer";
 import { FooterCollectionFacts } from "./FooterCollectionFacts";
 import { GeminiChatWidget } from "./GeminiChatWidget";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SmartImage } from "./SmartImage";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge, SubcategoryIcon } from "./SubcategoryIcon";
 import { WelcomeSignInPopup } from "./WelcomeSignInPopup";
 import { formatCouponBenefit, getActiveCoupons } from "./ui/CouponBadgeStrip";
 import { GlassButton } from "./ui/GlassButton";
@@ -243,6 +245,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
   ];
   const megaHighlight = publishedProducts.find((p) => p.isBestSeller) ?? publishedProducts[0];
   return <div className="min-h-screen flex flex-col bg-white text-[#221C18] pb-[68px] lg:pb-0">
+      <AmbientDhoopSmoke />
       {backendStatus === "error" && <div
     role="alert"
     className="bg-[#FEF3F2] border-b border-[#FECDCA] px-3 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-3 text-[12px] font-body text-[#B23F2D]"
@@ -695,14 +698,17 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                               {catCount}
                             </span>
                           </button>
-                          <ul className="flex flex-col gap-0.5">
-                            {cat.subcategories.slice(0, 4).map((sub) => <li key={sub}>
+                          <ul className="flex flex-col gap-1">
+                            {cat.subcategories.map((sub) => <li key={sub}>
                                 <button
       type="button"
       onClick={() => goShopCategory(cat.id, sub)}
-      className="text-left font-body text-[11.5px] text-[#625B54] hover:text-[#221C18] cursor-pointer"
+      className="w-full text-left font-body text-[11.5px] text-[#625B54] hover:text-[#221C18] cursor-pointer flex items-center gap-1.5 py-0.5 transition-colors"
     >
-                                  {sub}
+                                  <span className="w-5 h-5 rounded-[4px] bg-[#FDFBF5] border border-[#E8DEC9] flex items-center justify-center shrink-0">
+                                    <SubcategoryIcon name={sub} className="w-[15px] h-[15px]" />
+                                  </span>
+                                  <span className="truncate">{sub}</span>
                                 </button>
                               </li>)}
                           </ul>
@@ -824,7 +830,12 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                           <p className="font-title text-[12px] font-semibold text-[#221C18] line-clamp-1">
                             {p.name}
                           </p>
-                          <p className="font-label text-[10.5px] text-[#7A7168] truncate">{p.category}</p>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="font-label text-[10.5px] text-[#7A7168] truncate">{getCategoryDisplayName(p.category)}</p>
+                            {isNamastubhyamProduct(p.category) && (
+                              <NamastubhyamLogoBadge className="relative w-8 h-[22px] rounded-[4px]" />
+                            )}
+                          </div>
                           <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums font-mono">
                             <span className="text-[12px] font-semibold text-[#221C18]">
                               {formatINR(p.price)}
@@ -894,9 +905,10 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                               key={sub}
                               type="button"
                               onClick={() => goShopCategory(c.id, sub)}
-                              className="px-2 py-0.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[10.5px] font-body text-[#625B54] hover:border-[#8B4726] hover:text-[#221C18] rounded-[3px] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[10.5px] font-body text-[#625B54] hover:border-[#8B4726] hover:text-[#221C18] rounded-[4px] cursor-pointer"
                             >
-                              {sub}
+                              <SubcategoryIcon name={sub} className="w-[15px] h-[15px]" />
+                              <span>{sub}</span>
                             </button>
                           ))}
                         </div>

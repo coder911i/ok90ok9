@@ -840,8 +840,9 @@ function createApiV1Router(store) {
   router.get("/inventory-ledger", staffGuard, (_req, res) => {
     res.json({ success: true, data: store.getInventoryLedger(120) });
   });
-  router.post("/media/upload", staffGuard, (req, res) => {
-    const { filename, dataUrl } = req.body;
+  router.post("/media/upload", staffGuard, async (req, res, next) => {
+    try {
+      const { filename, dataUrl } = req.body;
     if (!dataUrl || typeof dataUrl !== "string") {
       res.status(400).json({ success: false, message: "Missing file dataUrl." });
       return;
@@ -879,10 +880,13 @@ function createApiV1Router(store) {
       res.status(400).json({ success: false, message: "Invalid upload destination." });
       return;
     }
-    fs.writeFileSync(targetPath, buffer);
-    const url = `/uploads/studio/${safeName}`;
-    store.addAuditLog(`Uploaded media asset ${filename || safeName}`, "Media");
-    res.status(201).json({ success: true, data: { url, mime, filename: filename || safeName } });
+      await fs.promises.writeFile(targetPath, buffer);
+      const url = `/uploads/studio/${safeName}`;
+      store.addAuditLog(`Uploaded media asset ${filename || safeName}`, "Media");
+      res.status(201).json({ success: true, data: { url, mime, filename: filename || safeName } });
+    } catch (err) {
+      next(err);
+    }
   });
   router.put("/products/:id/3d/status", staffGuard, (req, res) => {
     const prod = store.getProductById(req.params.id);

@@ -18,6 +18,7 @@ import { ShopByPurposeStickArt } from "../components/ShopByPurposeStickArt";
 import { ShopByRashiBanner } from "../components/ShopByRashiBanner";
 import { SmartImage } from "../components/SmartImage";
 import { StorefrontLayout } from "../components/StorefrontLayout";
+import { SubcategoryIcon } from "../components/SubcategoryIcon";
 import { CouponBadgeStrip, formatCouponBenefit, getActiveCoupons } from "../components/ui/CouponBadgeStrip";
 import { GlassButton } from "../components/ui/GlassButton";
 import { GlassInput } from "../components/ui/GlassInput";
@@ -210,22 +211,20 @@ const HomePage = () => {
       {
     /* 1. Rounded Full-Width 3D Editorial Hero Card (matching Screenshot 230203 frame + interactive 3D altar) */
   }
-      {heroConfig.visible && <div className="p-0 bg-white">
-          <section className="relative w-full min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] rounded-none bg-[#F8F5EE] overflow-hidden flex items-center justify-center border-b border-[#EAE2D6]">
+      {heroConfig.visible && <div className="p-0 bg-[#4A0B0F]">
+          <section className="relative w-full min-h-[480px] sm:min-h-[540px] lg:min-h-[620px] rounded-none bg-[#4A0B0F] overflow-hidden flex items-center justify-center border-b border-[#C8A14D]/60">
             <HeroBrandShowcase />
 
-            {
-    /* Soft centered radial cream wash so centered serif + italic terracotta headline reads effortlessly */
-  }
+            {/* Balanced translucent deep-maroon scrim so Shri Yantra stays visible while text reads cleanly without harsh background contrast */}
             <div
-    aria-hidden="true"
-    className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(253,251,245,0.92)_0%,rgba(253,251,245,0.62)_48%,rgba(253,251,245,0.16)_100%)]"
-  />
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_84%_at_center,rgba(44,6,9,0.72)_0%,rgba(44,6,9,0.58)_48%,rgba(44,6,9,0.34)_82%,rgba(44,6,9,0.22)_100%)]"
+            />
 
             <div className="pointer-events-none relative z-10 max-w-[1360px] w-full mx-auto px-5 sm:px-10 lg:px-12 py-12 sm:py-16 flex flex-col items-center justify-center text-center">
               <div className="max-w-2xl mx-auto flex flex-col items-center text-center gap-3.5">
                 <div className="flex flex-col items-center justify-center gap-1.5">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C8A756] text-[#1E160E] shadow-xs">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E5BE5C] text-[#3B0A0C] border border-[#FFF2C4]/75 shadow-[0_6px_18px_-6px_rgba(0,0,0,0.6)]">
                     <img
                       src="/favicon.png"
                       alt="AstroLogical Solutions™"
@@ -235,32 +234,32 @@ const HomePage = () => {
                       AstroLogical Solutions™
                     </span>
                   </div>
-                  <span className="font-label text-[10.5px] sm:text-[11px] uppercase tracking-[0.14em] text-[#5E5247] font-semibold">
+                  <span className="font-label text-[10.5px] sm:text-[11px] uppercase tracking-[0.14em] text-[#FFE8A6] font-semibold drop-shadow-[0_1px_6px_rgba(32,4,6,0.95)]">
                     An Integrated Astrology &amp; Spiritual Solution
                   </span>
                 </div>
-                <h1 className="font-headline text-[36px] sm:text-[48px] lg:text-[56px] leading-[1.03] font-medium text-[#221C18] tracking-[-0.015em] text-center">
+                <h1 className="font-headline text-[36px] sm:text-[48px] lg:text-[56px] leading-[1.03] font-medium text-[#FFF9EC] tracking-[-0.015em] text-center drop-shadow-[0_2px_14px_rgba(28,3,5,0.95)]">
                   {heroConfig.headline || <>
                       Sacred essentials, crafted
                       <br />
-                      <em className="italic font-normal text-[#8B4726]">for daily harmony.</em>
+                      <em className="italic font-normal text-[#F5CF6B]">for daily harmony.</em>
                     </>}
                 </h1>
-                <p className="font-body text-[14px] sm:text-[15px] text-[#4A423C] leading-relaxed max-w-lg text-center mx-auto">
+                <p className="font-body text-[14px] sm:text-[15px] text-[#FFF3DA] leading-relaxed max-w-lg text-center mx-auto drop-shadow-[0_1px_10px_rgba(28,3,5,0.95)]">
                   {heroConfig.description || t("heroDesc")}
                 </p>
                 <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 pt-2">
                   <button
     type="button"
     onClick={() => navigate("shop")}
-    className="rounded-full bg-[#221C18]/92 hover:bg-[#8B4726] text-white px-6 py-3 font-label text-[11.5px] font-semibold uppercase tracking-[0.07em] shadow-[0_4px_16px_-6px_rgba(34,28,24,0.25)] transition-colors cursor-pointer"
+    className="rounded-full bg-[#E5BE5C] hover:bg-[#F3D174] text-[#3B0A0C] border border-[#FFF2C4]/80 px-6 py-3 font-label text-[11.5px] font-bold uppercase tracking-[0.07em] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.58)] transition-colors cursor-pointer"
   >
                     {heroConfig.primaryCtaLabel || "SHOP COLLECTIONS"} →
                   </button>
                   <button
     type="button"
     onClick={() => navigate("astrology", { consultationService: "Astrology" })}
-    className="rounded-full bg-white hover:bg-[#8B4726] text-[#221C18] hover:text-white border border-[#DED4C3] hover:border-[#8B4726] px-5 py-3 font-label text-[11.5px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer"
+    className="rounded-full bg-[#4B0B10]/88 hover:bg-[#6E1219] text-[#FFF6E0] border border-[#E5BE5C]/85 px-5 py-3 font-label text-[11.5px] font-semibold uppercase tracking-[0.06em] shadow-[0_8px_20px_-8px_rgba(0,0,0,0.52)] backdrop-blur-[2px] transition-colors cursor-pointer"
   >
                     {heroConfig.secondaryCtaLabel || "CONSULTATION"}
                   </button>
@@ -548,13 +547,16 @@ const HomePage = () => {
                     key={sub}
                     type="button"
                     onClick={() => setActiveSubcategoryTab(sub)}
-                    className={`px-3 py-1 text-[11.5px] font-label border rounded-[4px] transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-[11.5px] font-label border rounded-[5px] transition-colors cursor-pointer ${
                       activeSubcategoryTab === sub
                         ? "bg-[#8B4726] text-white border-[#8B4726]"
                         : "bg-white text-[#4A443E] border-[#DFD5C5] hover:border-[#8B4726]"
                     }`}
                   >
-                    {sub}
+                    <span className="w-[20px] h-[20px] rounded-[4px] bg-[#FDFBF5] border border-[#E6DAC7] flex items-center justify-center shrink-0">
+                      <SubcategoryIcon name={sub} className="w-[16px] h-[16px]" />
+                    </span>
+                    <span>{sub}</span>
                   </button>
                 ))}
                 <button

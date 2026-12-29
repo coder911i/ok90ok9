@@ -1,6 +1,7 @@
 import "dotenv/config";
 import http from "node:http";
 import path from "node:path";
+import zlib from "node:zlib";
 import express from "express";
 import { StoreDatabase } from "./server/db.js";
 import { createApiV1Router } from "./server/routes/apiV1.js";
@@ -23,6 +24,44 @@ async function createApp(options) {
     if (isHttps && process.env.NODE_ENV === "production") {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
+    next();
+  });
+  // Fast zero-dependency gzip compression for JSON, HTML, JS, CSS, SVG, and XML payloads >= 1KB
+  app.use((req, res, next) => {
+    const acceptEnc = String(req.headers["accept-encoding"] || "");
+    if (!/\bgzip\b/i.test(acceptEnc) || req.method === "HEAD") {
+      next();
+      return;
+    }
+    const origSend = res.send.bind(res);
+    res.send = (body) => {
+      if (res.headersSent || res.getHeader("Content-Encoding")) {
+        return origSend(body);
+      }
+      const raw = Buffer.isBuffer(body)
+        ? body
+        : typeof body === "string"
+          ? Buffer.from(body)
+          : null;
+      const contentType = String(res.getHeader("Content-Type") || "");
+      const compressible =
+        /^(text\/|application\/(?:json|javascript|xml|xhtml\+xml)|image\/svg\+xml)/i.test(contentType) ||
+        (!contentType && typeof body === "string");
+      if (!raw || !compressible || raw.byteLength < 1024) {
+        return origSend(body);
+      }
+      zlib.gzip(raw, { level: 6 }, (err, zipped) => {
+        if (err || res.headersSent || zipped.byteLength >= raw.byteLength) {
+          if (!res.headersSent) origSend(body);
+          return;
+        }
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        res.setHeader("Content-Length", String(zipped.byteLength));
+        origSend(zipped);
+      });
+      return res;
+    };
     next();
   });
   app.use(
@@ -64,7 +103,16 @@ async function createApp(options) {
     });
   }
   const uploadsDir = resolveUploadsDir();
-  app.use("/uploads/studio", express.static(uploadsDir));
+  app.use(
+    "/uploads/studio",
+    express.static(uploadsDir, {
+      etag: true,
+      maxAge: "7d",
+      setHeaders: (res) => {
+        res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+      }
+    })
+  );
   app.use("/uploads", async (req, res, next) => {
     try {
       const normalized = path.posix.normalize(req.path || "/");
@@ -258,12 +306,27 @@ ${urls.join("\n")}
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), "dist");
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        etag: true,
+        setHeaders: (res, filePath) => {
+          const norm = filePath.replace(/\\/g, "/");
+          if (norm.includes("/assets/") && !norm.includes("/src/assets/")) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (/\.(?:png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(norm)) {
+            res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+          } else if (norm.endsWith(".html")) {
+            res.setHeader("Cache-Control", "no-cache");
+          }
+        }
+      })
+    );
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
         next();
         return;
       }
+      res.setHeader("Cache-Control", "no-cache");
       res.sendFile(path.join(distDir, "index.html"));
     });
   }

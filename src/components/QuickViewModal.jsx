@@ -3,6 +3,7 @@ import { useStore } from "../context/StoreContext";
 import { formatINR } from "../data/seedData";
 import { CornerMandala, StarSparkle } from "./ShopByRashiBanner";
 import { SmartImage } from "./SmartImage";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "./SubcategoryIcon";
 import { GlassButton } from "./ui/GlassButton";
 
 const QuickViewModal = ({
@@ -109,13 +110,16 @@ const QuickViewModal = ({
               Save {discPct}%
             </span>
           )}
+          {isNamastubhyamProduct(product.category) && (
+            <NamastubhyamLogoBadge className="absolute bottom-2.5 right-2.5 z-10 w-16 h-11" />
+          )}
         </div>
 
         {/* Compact Details — cleanly ends right after option & Add to Cart */}
         <div className="relative z-10 md:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div className="flex flex-col gap-2 pr-7">
             <span className="font-label text-[10.5px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold leading-snug">
-              {product.category}
+              {getCategoryDisplayName(product.category)}
               {product.graha ? ` · ${product.graha}` : ""}
             </span>
 
