@@ -244,7 +244,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     { label: "AMMOGH™ Premium Collection", hint: "Collector-grade editions" }
   ];
   const megaHighlight = publishedProducts.find((p) => p.isBestSeller) ?? publishedProducts[0];
-  return <div className="min-h-screen flex flex-col bg-white text-[#221C18] pb-[68px] lg:pb-0">
+  return <div className="min-h-screen flex flex-col bg-white text-[#221C18]">
       <AmbientDhoopSmoke />
       {backendStatus === "error" && <div
     role="alert"
@@ -855,40 +855,11 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     /* Mobile Navigation Drawer */
   }
         {mobileMenuOpen && <div className="lg:hidden px-4 py-4 bg-white border-t border-[#E8E0D4] shadow-xl space-y-4 max-h-[82vh] overflow-y-auto">
-            <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18]">
-              {[
-    { label: "Home", route: "home" },
-    { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
-    { label: "Free Kundali Maker", route: "kundali" },
-    { label: "Learn / Knowledge Journal", route: "journal" },
-    { label: "Shop All Products", route: "shop" },
-    { label: "Product on Demand", route: "product-on-demand" },
-    { label: "About Us", route: "about" },
-    { label: "Contact Us", route: "contact" }
-  ].map((item) => {
-    const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
-    return <button
-    key={item.route}
-    type="button"
-    onClick={() => {
-      setMobileMenuOpen(false);
-      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
-    }}
-    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18]"}`}
-  >
-                  <span>{item.label}</span>
-                  <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
-                    chevron_right
-                  </span>
-                </button>;
-  })}
-            </div>
-
-            {visibleCategories.length > 0 && <div className="pt-2">
+            {visibleCategories.length > 0 && <div className="pt-1">
                 <span className="block font-label text-[10.5px] uppercase tracking-[0.08em] text-[#8B4726] font-semibold mb-2">
                   Browse Collections
                 </span>
-                <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
+                <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
                   {visibleCategories.map((c) => (
                     <div key={c.id} className="flex flex-col gap-1 border-b border-[#F2EAE0] pb-2 last:border-b-0">
                       <button
@@ -917,6 +888,34 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                   ))}
                 </div>
               </div>}
+
+            <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18] border-t border-[#E8E0D4] pt-2">
+              {[
+    { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
+    { label: "Free Kundali Maker", route: "kundali" },
+    { label: "Learn / Knowledge Journal", route: "journal" },
+    { label: "Shop All Products", route: "shop" },
+    { label: "Product on Demand", route: "product-on-demand" },
+    { label: "About Us", route: "about" },
+    { label: "Contact Us", route: "contact" }
+  ].map((item) => {
+    const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
+    return <button
+    key={item.route}
+    type="button"
+    onClick={() => {
+      setMobileMenuOpen(false);
+      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
+    }}
+    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18]"}`}
+  >
+                  <span>{item.label}</span>
+                  <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
+                    chevron_right
+                  </span>
+                </button>;
+  })}
+            </div>
 
             <div className="pt-3 border-t border-[#E8E0D4] flex items-center justify-between gap-2">
               <button
@@ -947,51 +946,6 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     /* Main Content */
   }
       <div className="flex-1 flex flex-col">{children}</div>
-
-      {
-    /* Fixed Mobile Bottom Navigation Bar */
-  }
-      <nav
-    aria-label="Mobile Quick Navigation"
-    className="lg:hidden fixed bottom-0 left-0 right-0 z-[35] bg-white border-t border-[#E8E0D4] h-[58px] pb-[env(safe-area-inset-bottom)] px-1 grid grid-cols-5 items-center"
-  >
-        {[
-    { label: "Home", icon: "home", action: () => navigate("home"), active: route === "home" },
-    {
-      label: "Shop",
-      icon: "grid_view",
-      action: () => navigate("shop"),
-      active: route === "shop" || route === "product"
-    },
-    { label: "Orders", icon: "local_shipping", action: () => navigate("orders"), active: route === "orders" },
-    {
-      label: "Account",
-      icon: "person",
-      action: () => navigate("profile"),
-      active: route === "profile" || route === "auth"
-    },
-    {
-      label: "Bag",
-      icon: "shopping_bag",
-      action: handleOpenCart,
-      active: route === "cart" || cartDrawerOpen,
-      badge: cartCount
-    }
-  ].map((item) => <button
-    key={item.label}
-    type="button"
-    onClick={item.action}
-    className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] cursor-pointer ${item.active ? "text-[#8B4726] font-semibold" : "text-[#625B54]"}`}
-  >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              {item.icon}
-            </span>
-            <span className="font-label text-[10px] leading-none">{item.label}</span>
-            {typeof item.badge === "number" && item.badge > 0 && <span className="absolute top-1 right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#221C18] text-white font-mono text-[9px] flex items-center justify-center tabular-nums">
-                {item.badge > 9 ? "9+" : item.badge}
-              </span>}
-          </button>)}
-      </nav>
 
       {
     /* Slide-out Interactive Cart Drawer */
