@@ -1,23 +1,17 @@
-import heroBotanicalFrame from "../assets/images/hero_botanical_frame_1798458001137.jpg";
-
 const HeroBrandShowcase = () => {
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 overflow-hidden select-none pointer-events-none"
+      className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none"
     >
-      {/* Static serene 2D illustrated Vedic floral & mandala perimeter artwork (upright, flush with top) */}
       <img
-        src={heroBotanicalFrame}
+        src="/assets/aistudio/WhatsApp_Image_2026-12-29_at_4.09.03_PM_ffbf36bc.jpeg"
         alt=""
         loading="eager"
-        decoding="async"
-        className="w-full h-full object-cover object-top opacity-88"
+        decoding="sync"
+        fetchPriority="high"
+        className="w-full h-full object-cover object-center opacity-100"
       />
-
-      {/* Clean straight hairline accents framing the upright composition */}
-      <div className="hidden sm:block absolute inset-x-0 top-0 h-[1px] bg-[#C3A362]/45" />
-      <div className="hidden sm:block absolute inset-x-0 bottom-0 h-[1px] bg-[#C3A362]/35" />
     </div>
   );
 };

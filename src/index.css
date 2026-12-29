@@ -591,6 +591,100 @@ body {
   display: none !important;
 }
 
+/* Burning dhoop sticks ember glow & local curling smoke animations (compositor-only) */
+@keyframes dhoopEmberPulse {
+  0%, 100% {
+    opacity: 0.86;
+    transform: scale(0.95);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  70% {
+    opacity: 0.92;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes dhoopGlowBreath {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes dhoopLocalSmoke {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.94);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  65% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-10px, -26px, 0) scale(1.08);
+  }
+}
+
+.dhoop-ember-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dhoopEmberPulse 2.4s ease-in-out infinite;
+}
+
+.dhoop-ember-core-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dhoopEmberPulse 2.9s ease-in-out 0.9s infinite;
+}
+
+.dhoop-ember-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dhoopGlowBreath 2.8s ease-in-out infinite;
+}
+
+.dhoop-ember-halo-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dhoopGlowBreath 3.3s ease-in-out 1.1s infinite;
+}
+
+.dhoop-smoke-plume {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: dhoopLocalSmoke 5.4s ease-out infinite;
+}
+
+.dhoop-smoke-a {
+  animation-duration: 5.2s;
+  animation-delay: 0s;
+}
+
+.dhoop-smoke-b {
+  animation-duration: 6.4s;
+  animation-delay: 1.4s;
+}
+
+.dhoop-smoke-c {
+  animation-duration: 4.9s;
+  animation-delay: 2.3s;
+}
+
+.dhoop-smoke-d {
+  animation-duration: 6.8s;
+  animation-delay: 3.1s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

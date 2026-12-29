@@ -346,7 +346,14 @@ const StoreProvider = ({ children }) => {
         recentlyViewed: [opts.productId, ...prev.recentlyViewed.filter((id) => id !== opts.productId)].slice(0, 6)
       }));
     }
-    if (opts?.categoryFilter !== void 0) setSelectedCategoryFilter(opts.categoryFilter);
+    if (opts?.categoryFilter !== void 0) {
+      const cf = String(opts.categoryFilter || "");
+      const normalized =
+        cf.toLowerCase() === "pooja-essentials" || cf.toLowerCase() === "namastubhyam"
+          ? "Pooja Essentials"
+          : opts.categoryFilter;
+      setSelectedCategoryFilter(normalized);
+    }
     if (opts?.subcategoryFilter !== void 0) setSelectedSubcategoryFilter(opts.subcategoryFilter);
     if (opts?.featuredGroup !== void 0) setSelectedFeaturedGroup(opts.featuredGroup);
     if (opts?.articleSlug) setSelectedArticleSlug(opts.articleSlug);

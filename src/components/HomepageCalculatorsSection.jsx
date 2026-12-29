@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { formatINR, MULANK_DATA } from "../data/seedData";
 import { CornerMandala } from "./ShopByRashiBanner";
 import { SmartImage } from "./SmartImage";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "./SubcategoryIcon";
 
 const MUKHI_GOALS = [
   { id: "peace", label: "Peace & Mental Calm", mukhi: 5, desc: "Panchmukhi for Guru wisdom" },
@@ -410,12 +411,15 @@ export const HomepageCalculatorsSection = ({
                         alt={productTitle}
                         className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
                       />
+                      {isNamastubhyamProduct(prod.category) && (
+                        <NamastubhyamLogoBadge className="absolute bottom-1 right-1 z-10 w-11 h-8" />
+                      )}
                     </div>
 
                     <div className="flex-1 min-w-0 flex flex-col gap-1.5 text-center sm:text-left w-full">
                       <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
                         <span className="font-label text-[10px] uppercase tracking-[0.09em] text-[#8B4726] font-semibold">
-                          {prod.category}
+                          {getCategoryDisplayName(prod.category)}
                         </span>
                         <span className="font-body text-[14.5px] font-bold text-[#6E240E] tabular-nums">
                           {formatINR(prod.price)}

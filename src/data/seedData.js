@@ -41,7 +41,7 @@ const IMAGE_MAP = {
   },
   pujaVastu: {
     src: "/src/assets/images/products/brass-shivling.webp",
-    alt: "Brass Shivling & Pooja Essentials",
+    alt: "Brass Shivling & Namastubhyam",
     accent: "#B25E00"
   },
   gemstonesCollection: {
@@ -168,7 +168,7 @@ const INITIAL_CATEGORIES = [
   {
     id: "Pooja Essentials",
     slug: "pooja-essentials",
-    label: "Pooja Essentials",
+    label: "Namastubhyam",
     description: "Jyotirlinga Premium Dhoop Sticks, Hawan Kund cups, Meru Shri Yantra & Gomti Chakras.",
     subcategories: ["Jyotirlinga Dhoop Sticks", "Natural Hawan Kund", "Yantras & Gomti Chakra"],
     imageKey: "shriYantra",

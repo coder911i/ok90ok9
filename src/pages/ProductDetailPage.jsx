@@ -4,6 +4,7 @@ import { QuickViewModal } from "../components/QuickViewModal";
 import { CornerMandala } from "../components/ShopByRashiBanner";
 import { SmartImage } from "../components/SmartImage";
 import { StorefrontLayout } from "../components/StorefrontLayout";
+import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "../components/SubcategoryIcon";
 import { CouponBadgeStrip, formatCouponBenefit, getActiveCoupons } from "../components/ui/CouponBadgeStrip";
 import { GlassButton } from "../components/ui/GlassButton";
 import { GlassInput, GlassSelect, GlassTextarea } from "../components/ui/GlassInput";
@@ -271,7 +272,7 @@ const ProductDetailPage = () => {
     onClick={() => navigate("shop", { categoryFilter: product.category })}
     className="hover:text-[#221C18] py-1 cursor-pointer"
   >
-            {product.category}
+            {getCategoryDisplayName(product.category)}
           </button>
           <span aria-hidden="true">/</span>
           <span className="text-[#221C18] font-semibold truncate max-w-[240px] sm:max-w-none">{product.name}</span>
@@ -333,6 +334,9 @@ const ProductDetailPage = () => {
     className="w-full h-full object-contain transition-transform duration-200 ease-out"
   />
                 </div>
+                {isNamastubhyamProduct(product.category) && (
+                  <NamastubhyamLogoBadge className="absolute bottom-3 right-3 z-10 w-20 h-14 sm:w-24 sm:h-16" />
+                )}
 
                 {gallerySlides.length > 1 && <>
                     <button
@@ -447,7 +451,7 @@ const ProductDetailPage = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="font-label text-[10.5px] sm:text-[11px] text-[#8B4726] uppercase tracking-[0.14em] font-semibold">
-                    {product.category}{product.graha ? ` · ${product.graha}` : ""}
+                    {getCategoryDisplayName(product.category)}{product.graha ? ` · ${product.graha}` : ""}
                   </span>
                   {product.isNewArrival && <span className="rounded-full bg-light-primary text-light-on-primary px-2.5 py-0.5 font-label text-[10px]">
                       New Arrival
@@ -811,7 +815,7 @@ const ProductDetailPage = () => {
               The Story Behind {product.name}
             </h2>
             <p className="font-body text-[14px] sm:text-[15px] text-[#4A423C] leading-relaxed mt-3">
-              {product.description || `Sourced and curated within our ${product.category} collection, this ${product.name} is selected with honest classification, transparent origin notes, and traditional reverence.`}
+              {product.description || `Sourced and curated within our ${getCategoryDisplayName(product.category)} collection, this ${product.name} is selected with honest classification, transparent origin notes, and traditional reverence.`}
             </p>
           </div>
 
@@ -824,7 +828,7 @@ const ProductDetailPage = () => {
                 {product.authenticity.source || "Curated Traditional Channel"}
               </h3>
               <p className="font-body text-[12.5px] text-[#5E554D] leading-relaxed">
-                Recorded under {product.category}
+                Recorded under {getCategoryDisplayName(product.category)}
                 {product.graha ? ` · Associated tradition: ${product.graha}` : ""}.
               </p>
             </div>

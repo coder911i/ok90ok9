@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AmbientDhoopSmoke } from "./AmbientDhoopSmoke";
+import { DhoopSticksCorner } from "./DhoopSticksCorner";
 import { GlassButton } from "./ui/GlassButton";
 import { GlassSelect } from "./ui/GlassInput";
 import { useStore } from "../context/StoreContext";
@@ -127,6 +129,7 @@ const AdminLayout = ({ title, subtitle, headerActions, children }) => {
       </div>
     </>;
   return <div className="min-h-screen flex text-light-on-surface">
+      <AmbientDhoopSmoke variant="light" zClass="z-[24]" />
       <aside className="hidden lg:flex w-72 shrink-0 min-h-screen glass-card border-y-0 border-l-0 rounded-none p-5 flex-col justify-between gap-6 sticky top-0 h-screen overflow-y-auto">
         {SidebarContent}
       </aside>
@@ -159,7 +162,10 @@ const AdminLayout = ({ title, subtitle, headerActions, children }) => {
               <p className="font-body text-xs sm:text-body-md text-light-on-surface-variant truncate">{subtitle}</p>
             </div>
           </div>
-          {headerActions && <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">{headerActions}</div>}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {headerActions && <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">{headerActions}</div>}
+            <DhoopSticksCorner className="hidden sm:block w-[46px] h-[48px] shrink-0 -my-1.5" />
+          </div>
         </header>
 
         <main className="px-3 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-6">{children}</main>

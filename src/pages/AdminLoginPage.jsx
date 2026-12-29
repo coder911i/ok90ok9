@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { AmbientDhoopSmoke } from "../components/AmbientDhoopSmoke";
+import { DhoopSticksCorner } from "../components/DhoopSticksCorner";
 import { GlassButton } from "../components/ui/GlassButton";
 import { GlassInput, GlassSelect } from "../components/ui/GlassInput";
 import { useStore } from "../context/StoreContext";
@@ -109,12 +111,17 @@ const AdminLoginPage = () => {
     navigate("admin-dashboard");
   };
   return <div className="min-h-screen text-light-on-surface flex items-center justify-center px-3 sm:px-6 py-8">
+      <AmbientDhoopSmoke variant="light" zClass="z-[24]" />
       <div className="w-full max-w-4xl glass-card-elevated rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
         <div className="lg:col-span-5 bg-midnight-navy text-dark-on-surface p-6 sm:p-8 flex flex-col justify-between gap-8 relative overflow-hidden">
           <div
     className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-aqua/15 blur-3xl"
     aria-hidden="true"
   />
+          <DhoopSticksCorner
+            variant="dark"
+            className="absolute top-3 right-3 sm:top-4 sm:right-4 w-[72px] h-[74px] sm:w-[88px] sm:h-[90px] z-[5]"
+          />
           <button
     type="button"
     onClick={() => navigate("home")}

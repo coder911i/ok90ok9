@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Mail, MessageCircle, X } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 import { apiClient, setInMemoryAuthToken } from "../services/apiClient";
+import { AmbientDhoopSmoke } from "./AmbientDhoopSmoke";
+import { DhoopSticksCorner } from "./DhoopSticksCorner";
 import { CornerMandala, StarSparkle } from "./ShopByRashiBanner";
 import { GoogleGLogo, StickArt3DScene } from "./StickArt3DScene";
 
@@ -163,9 +165,10 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
       className="fixed inset-0 z-[70] flex justify-center overflow-y-auto overscroll-contain p-3 sm:p-4 bg-[#120D0A]/58 backdrop-blur-[4px]"
       onClick={handleClose}
     >
+      <AmbientDhoopSmoke variant="dark" zClass="z-0" />
       {/* Royal Ivory Card — centered when it fits, inner content scrolls cleanly on short screens */}
       <div
-        className="animate-popup-3d-in relative my-auto shrink-0 w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-[22px] border-[1.5px] border-[#C3A362] bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FBF5EA_64%,#F3E6D1_100%)] shadow-[0_30px_80px_-20px_rgba(12,8,5,0.58)] text-center"
+        className="animate-popup-3d-in relative z-10 my-auto shrink-0 w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-[22px] border-[1.5px] border-[#C3A362] bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FBF5EA_64%,#F3E6D1_100%)] shadow-[0_30px_80px_-20px_rgba(12,8,5,0.58)] text-center"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Stationary decorative border & ornate gold corner mandalas */}
@@ -177,6 +180,7 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
           <CornerMandala className="absolute -bottom-24 -right-20 w-[165px] h-[165px] -scale-x-100 -scale-y-100 opacity-55" />
           <StarSparkle size={14} className="absolute top-12 left-7 opacity-80" />
           <StarSparkle size={14} className="absolute top-14 right-7 opacity-80" />
+          <DhoopSticksCorner className="absolute bottom-1 left-2 sm:left-3 w-[68px] h-[70px] sm:w-[82px] sm:h-[84px] opacity-90" />
         </div>
 
         {/* Fixed Close Button */}
