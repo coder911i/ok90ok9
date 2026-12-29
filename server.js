@@ -398,9 +398,10 @@ ${urls.join("\n")}
     viteServer = vite;
     app.use(vite.middlewares);
   } else {
+    const enableFrontend = process.env.ENABLE_STATIC_FRONTEND === "true";
     const distDir = path.join(process.cwd(), "dist");
     const indexHtmlPath = path.join(distDir, "index.html");
-    const hasDistSpa = fs.existsSync(indexHtmlPath);
+    const hasDistSpa = enableFrontend && fs.existsSync(indexHtmlPath);
     if (hasDistSpa) {
       app.use(
         express.static(distDir, {

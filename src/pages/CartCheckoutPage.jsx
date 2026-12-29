@@ -1155,16 +1155,6 @@ const CartCheckoutPage = () => {
                 </div>
 
                 <PaymentTrustStrip />
-
-                {import.meta.env.DEV && paymentMethod !== "COD" && <label className="flex items-center gap-2 font-body text-xs text-light-on-surface-variant pt-1 cursor-pointer">
-                    <input
-    type="checkbox"
-    checked={simulateFailure}
-    onChange={(e) => setSimulateFailure(e.target.checked)}
-    className="w-4 h-4 rounded border-light-outline"
-  />
-                    <span>QA Demo: Simulate Gateway Timeout / Failure (tests order hold &amp; payment retry)</span>
-                  </label>}
               </section>
             </div>
 

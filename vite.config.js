@@ -46,6 +46,10 @@ var vite_config_default = defineConfig(() => {
       }
     },
     build: {
+      chunkSizeWarningLimit: 1000,
+      sourcemap: false,
+      minify: "esbuild",
+      cssCodeSplit: true,
       rolldownOptions: {
         output: {
           codeSplitting: {

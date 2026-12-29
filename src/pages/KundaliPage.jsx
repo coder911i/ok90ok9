@@ -7,28 +7,51 @@ import { GlassButton } from "../components/ui/GlassButton";
 import { GlassInput, GlassSelect } from "../components/ui/GlassInput";
 import { useStore } from "../context/StoreContext";
 import { apiClient } from "../services/apiClient";
-const INDIAN_CITIES = [
-  { name: "New Delhi", label: "New Delhi, DL", lat: 28.6139, lon: 77.209 },
-  { name: "Mumbai", label: "Mumbai, MH", lat: 19.076, lon: 72.8777 },
-  { name: "Bengaluru", label: "Bengaluru, KA", lat: 12.9716, lon: 77.5946 },
-  { name: "Hyderabad", label: "Hyderabad, TS", lat: 17.385, lon: 78.4867 },
-  { name: "Chennai", label: "Chennai, TN", lat: 13.0827, lon: 80.2707 },
-  { name: "Kolkata", label: "Kolkata, WB", lat: 22.5726, lon: 88.3639 },
-  { name: "Pune", label: "Pune, MH", lat: 18.5204, lon: 73.8567 },
-  { name: "Ahmedabad", label: "Ahmedabad, GJ", lat: 23.0225, lon: 72.5714 },
-  { name: "Surat", label: "Surat, GJ", lat: 21.1702, lon: 72.8311 },
-  { name: "Jaipur", label: "Jaipur, RJ", lat: 26.9124, lon: 75.7873 },
-  { name: "Lucknow", label: "Lucknow, UP", lat: 26.8467, lon: 80.9462 },
-  { name: "Varanasi", label: "Varanasi, UP", lat: 25.3176, lon: 82.9739 },
-  { name: "Haridwar", label: "Haridwar, UK", lat: 29.9457, lon: 78.1642 },
-  { name: "Dehradun", label: "Dehradun, UK", lat: 30.3165, lon: 78.0322 },
-  { name: "Muzaffarnagar", label: "Muzaffarnagar, UP", lat: 29.4727, lon: 77.7085 },
-  { name: "Ujjain", label: "Ujjain, MP", lat: 23.1765, lon: 75.7885 },
-  { name: "Bhopal", label: "Bhopal, MP", lat: 23.2599, lon: 77.4126 },
-  { name: "Indore", label: "Indore, MP", lat: 22.7196, lon: 75.8577 },
-  { name: "Chandigarh", label: "Chandigarh, CH", lat: 30.7333, lon: 76.7794 },
-  { name: "Patna", label: "Patna, BR", lat: 25.5941, lon: 85.1376 },
-  { name: "Kathmandu", label: "Kathmandu, Nepal", lat: 27.7172, lon: 85.324 }
+const WORLD_CITIES = [
+  // India
+  { name: "New Delhi", label: "New Delhi, India", lat: 28.6139, lon: 77.209 },
+  { name: "Mumbai", label: "Mumbai, India", lat: 19.076, lon: 72.8777 },
+  { name: "Bengaluru", label: "Bengaluru, India", lat: 12.9716, lon: 77.5946 },
+  { name: "Hyderabad", label: "Hyderabad, India", lat: 17.385, lon: 78.4867 },
+  { name: "Chennai", label: "Chennai, India", lat: 13.0827, lon: 80.2707 },
+  { name: "Kolkata", label: "Kolkata, India", lat: 22.5726, lon: 88.3639 },
+  { name: "Pune", label: "Pune, India", lat: 18.5204, lon: 73.8567 },
+  { name: "Ahmedabad", label: "Ahmedabad, India", lat: 23.0225, lon: 72.5714 },
+  { name: "Jaipur", label: "Jaipur, India", lat: 26.9124, lon: 75.7873 },
+  { name: "Lucknow", label: "Lucknow, India", lat: 26.8467, lon: 80.9462 },
+  { name: "Varanasi", label: "Varanasi, India", lat: 25.3176, lon: 82.9739 },
+  { name: "Haridwar", label: "Haridwar, India", lat: 29.9457, lon: 78.1642 },
+  { name: "Dehradun", label: "Dehradun, India", lat: 30.3165, lon: 78.0322 },
+  { name: "Muzaffarnagar", label: "Muzaffarnagar, India", lat: 29.4727, lon: 77.7085 },
+  { name: "Ujjain", label: "Ujjain, India", lat: 23.1765, lon: 75.7885 },
+  { name: "Bhopal", label: "Bhopal, India", lat: 23.2599, lon: 77.4126 },
+  { name: "Chandigarh", label: "Chandigarh, India", lat: 30.7333, lon: 76.7794 },
+  { name: "Patna", label: "Patna, India", lat: 25.5941, lon: 85.1376 },
+  { name: "Kochi", label: "Kochi, India", lat: 9.9312, lon: 76.2673 },
+  { name: "Kolkata", label: "Kolkata, India", lat: 22.5726, lon: 88.3639 },
+  // International / Worldwide
+  { name: "Kathmandu", label: "Kathmandu, Nepal", lat: 27.7172, lon: 85.324 },
+  { name: "Pokhara", label: "Pokhara, Nepal", lat: 28.2096, lon: 83.9856 },
+  { name: "Colombo", label: "Colombo, Sri Lanka", lat: 6.9271, lon: 79.8612 },
+  { name: "Dhaka", label: "Dhaka, Bangladesh", lat: 23.8103, lon: 90.4125 },
+  { name: "Dubai", label: "Dubai, UAE", lat: 25.2048, lon: 55.2708 },
+  { name: "Abu Dhabi", label: "Abu Dhabi, UAE", lat: 24.4539, lon: 54.3773 },
+  { name: "London", label: "London, United Kingdom", lat: 51.5074, lon: -0.1278 },
+  { name: "New York", label: "New York, USA", lat: 40.7128, lon: -74.006 },
+  { name: "San Francisco", label: "San Francisco, USA", lat: 37.7749, lon: -122.4194 },
+  { name: "Toronto", label: "Toronto, Canada", lat: 43.6532, lon: -79.3832 },
+  { name: "Vancouver", label: "Vancouver, Canada", lat: 49.2827, lon: -123.1207 },
+  { name: "Sydney", label: "Sydney, Australia", lat: -33.8688, lon: 151.2093 },
+  { name: "Melbourne", label: "Melbourne, Australia", lat: -37.8136, lon: 144.9631 },
+  { name: "Singapore", label: "Singapore", lat: 1.3521, lon: 103.8198 },
+  { name: "Kuala Lumpur", label: "Kuala Lumpur, Malaysia", lat: 3.139, lon: 101.6869 },
+  { name: "Bangkok", label: "Bangkok, Thailand", lat: 13.7563, lon: 100.5018 },
+  { name: "Tokyo", label: "Tokyo, Japan", lat: 35.6762, lon: 139.6503 },
+  { name: "Paris", label: "Paris, France", lat: 48.8566, lon: 2.3522 },
+  { name: "Berlin", label: "Berlin, Germany", lat: 52.52, lon: 13.405 },
+  { name: "Doha", label: "Doha, Qatar", lat: 25.2854, lon: 51.531 },
+  { name: "Riyadh", label: "Riyadh, Saudi Arabia", lat: 24.7136, lon: 46.6753 },
+  { name: "Muscat", label: "Muscat, Oman", lat: 23.5859, lon: 58.4059 }
 ];
 const RASHIS = [
   { num: 1, en: "Mesha (Aries)", hi: "मेष", lord: "Mangal (Mars)" },
@@ -307,7 +330,7 @@ const KundaliPage = () => {
   const [bookingError, setBookingError] = useState(null);
   const handleCityChange = (nextCity) => {
     setCityName(nextCity);
-    const preset = INDIAN_CITIES.find((c) => c.name === nextCity);
+    const preset = WORLD_CITIES.find((c) => c.name === nextCity);
     if (preset) {
       setCustomLat(String(preset.lat));
       setCustomLon(String(preset.lon));
@@ -541,14 +564,16 @@ const KundaliPage = () => {
     className="tabular-nums"
   />
               <GlassSelect
-    label="Place of Birth (City Preset)"
-    value={cityName}
-    onChange={(e) => handleCityChange(e.target.value)}
-  >
-                <option value="">Select birth city</option>
-                {INDIAN_CITIES.map((c) => <option key={c.name} value={c.name}>
+                label="Place of Birth (Global City Preset)"
+                value={cityName}
+                onChange={(e) => handleCityChange(e.target.value)}
+              >
+                <option value="">Select city worldwide</option>
+                {WORLD_CITIES.map((c) => (
+                  <option key={c.name} value={c.name}>
                     {c.label}
-                  </option>)}
+                  </option>
+                ))}
               </GlassSelect>
             </div>
 
