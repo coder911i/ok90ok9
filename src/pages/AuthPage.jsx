@@ -311,7 +311,7 @@ const AuthPage = () => {
                           }`}
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          Free Email OTP
+                          Email OTP
                         </button>
                         <button
                           type="button"
@@ -397,7 +397,7 @@ const AuthPage = () => {
                           {otpSent
                             ? "Verify OTP & Sign In"
                             : otpChannel === "email"
-                              ? "Send Free Email OTP"
+                              ? "Send Email OTP"
                               : "Send WhatsApp OTP"}
                         </GlassButton>
                         {otpSent && (

@@ -26,7 +26,12 @@ import {
 import { buildOrderInvoicePdf } from "../utils/invoicePdf.js";
 import { buildKundaliPdf } from "../utils/kundaliPdf.js";
 import { isRealEnvValue, resolveUploadsDir } from "../utils/env.js";
-import { isSmtpConfigured, sendOtpEmail } from "../utils/mailer.js";
+import {
+  isSmtpConfigured,
+  sendConsultationConfirmationEmail,
+  sendOrderConfirmationEmail,
+  sendOtpEmail
+} from "../utils/mailer.js";
 import { evaluateCoupon, rehydrateAuthoritativeCartItems } from "../utils/pricing.js";
 import { logEvent } from "../utils/logger.js";
 import { createRateLimiter } from "../utils/rateLimit.js";
@@ -425,7 +430,7 @@ function createApiV1Router(store) {
       store.db.prepare("DELETE FROM otp_challenges WHERE id = ?").run(challengeId);
       res.status(503).json({
         success: false,
-        message: isEmailTarget ? "Email OTP delivery is not configured yet. Configure SMTP_HOST, SMTP_USER, and SMTP_PASS (Gmail or Hostinger) or sign in with Google." : "Mobile/WhatsApp OTP is not configured yet. Please use Free Email OTP or Google Sign-In."
+        message: isEmailTarget ? "Email OTP delivery is not configured yet. Configure SMTP_HOST, SMTP_USER, and SMTP_PASS (Gmail or Hostinger) or sign in with Google." : "Mobile/WhatsApp OTP is not configured yet. Please use Email OTP or Google Sign-In."
       });
       return;
     }
@@ -1169,6 +1174,9 @@ function createApiV1Router(store) {
         courierName: pinCheck.courierName,
         linkedPodId: body.linkedPodId
       });
+      if (!duplicate) {
+        void sendOrderConfirmationEmail(order).catch(() => {});
+      }
       res.status(duplicate ? 200 : 201).json({ success: true, duplicate, data: order });
     } catch (err) {
       res.status(400).json({
@@ -1666,6 +1674,7 @@ function createApiV1Router(store) {
     };
     store.db.prepare("INSERT INTO consultations (id, status, date, data_json) VALUES (?, ?, ?, ?)").run(booking.id, booking.status, booking.date, JSON.stringify(booking));
     store.addAuditLog(`Booked consultation ${booking.id} (${booking.service})`, "Consultations");
+    void sendConsultationConfirmationEmail(booking).catch(() => {});
     res.status(201).json({ success: true, data: booking });
   });
   router.put("/consultations/:id/status", (req, res) => {
