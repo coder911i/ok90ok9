@@ -59,6 +59,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileCollectionsExpanded, setMobileCollectionsExpanded] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [announcementCopied, setAnnouncementCopied] = useState(false);
@@ -854,92 +855,146 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
         {
     /* Mobile Navigation Drawer */
   }
-        {mobileMenuOpen && <div className="lg:hidden px-4 py-4 bg-white border-t border-[#E8E0D4] shadow-xl space-y-4 max-h-[82vh] overflow-y-auto">
-            {visibleCategories.length > 0 && <div className="pt-1">
-                <span className="block font-label text-[10.5px] uppercase tracking-[0.08em] text-[#8B4726] font-semibold mb-2">
-                  Browse Collections
-                </span>
-                <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
-                  {visibleCategories.map((c) => (
-                    <div key={c.id} className="flex flex-col gap-1 border-b border-[#F2EAE0] pb-2 last:border-b-0">
-                      <button
-                        type="button"
-                        onClick={() => goShopCategory(c.id)}
-                        className="text-left text-[12.5px] font-title font-semibold text-[#221C18] hover:text-[#8B4726] cursor-pointer"
-                      >
-                        {c.label}
-                      </button>
-                      {Array.isArray(c.subcategories) && c.subcategories.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {c.subcategories.map((sub) => (
-                            <button
-                              key={sub}
-                              type="button"
-                              onClick={() => goShopCategory(c.id, sub)}
-                              className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[10.5px] font-body text-[#625B54] hover:border-[#8B4726] hover:text-[#221C18] rounded-[4px] cursor-pointer"
-                            >
-                              <SubcategoryIcon name={sub} className="w-[15px] h-[15px]" />
-                              <span>{sub}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>}
-
-            <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18] border-t border-[#E8E0D4] pt-2">
+        {mobileMenuOpen && (
+          <div className="lg:hidden px-4 py-3.5 bg-white border-t border-[#E8E0D4] shadow-xl space-y-3 max-h-[82vh] overflow-y-auto">
+            {/* Primary Navigation Links */}
+            <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18]">
               {[
-    { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
-    { label: "Free Kundali Maker", route: "kundali" },
-    { label: "Learn / Knowledge Journal", route: "journal" },
-    { label: "Shop All Products", route: "shop" },
-    { label: "Product on Demand", route: "product-on-demand" },
-    { label: "About Us", route: "about" },
-    { label: "Contact Us", route: "contact" }
-  ].map((item) => {
-    const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
-    return <button
-    key={item.route}
-    type="button"
-    onClick={() => {
-      setMobileMenuOpen(false);
-      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
-    }}
-    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18]"}`}
-  >
-                  <span>{item.label}</span>
-                  <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
-                    chevron_right
-                  </span>
-                </button>;
-  })}
+                { label: "Shop All Products", route: "shop" },
+                { label: "Our Consultation Services", route: "astrology", matchRoutes: ["astrology", "numerology", "vastu"] },
+                { label: "Free Kundali Maker", route: "kundali" },
+                { label: "Learn / Knowledge Journal", route: "journal" },
+                { label: "Product on Demand", route: "product-on-demand" }
+              ].map((item) => {
+                const isActive = item.matchRoutes ? item.matchRoutes.includes(route) : route === item.route;
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate(item.route, item.route === "astrology" ? { consultationService: "Astrology" } : void 0);
+                    }}
+                    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+                  >
+                    <span>{item.label}</span>
+                    <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
+                      chevron_right
+                    </span>
+                  </button>
+                );
+              })}
+
+              {/* Collapsible Browse Collections — Placed below, opens ONLY when tapped */}
+              {visibleCategories.length > 0 && (
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => setMobileCollectionsExpanded((prev) => !prev)}
+                    aria-expanded={mobileCollectionsExpanded}
+                    className="w-full py-2.5 flex items-center justify-between cursor-pointer text-[#8B4726] font-semibold hover:text-[#70381C] transition-colors"
+                  >
+                    <span className="flex items-center gap-2 text-[13.5px]">
+                      <span className="material-symbols-outlined text-[18px]">category</span>
+                      <span>Browse Collections</span>
+                    </span>
+                    <span
+                      className={`material-symbols-outlined text-[19px] transition-transform duration-200 text-[#8B4726] ${
+                        mobileCollectionsExpanded ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    >
+                      expand_more
+                    </span>
+                  </button>
+
+                  {mobileCollectionsExpanded && (
+                    <div className="mt-1 pl-2.5 pr-1 pb-2 flex flex-col gap-2.5 max-h-[300px] overflow-y-auto border-l-2 border-[#DFCEB0] ml-2 animate-in fade-in duration-150">
+                      {visibleCategories.map((c) => (
+                        <div key={c.id} className="flex flex-col gap-1 border-b border-[#F2EAE0] pb-2 last:border-b-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              goShopCategory(c.id);
+                            }}
+                            className="text-left text-[12.5px] font-title font-semibold text-[#221C18] hover:text-[#8B4726] cursor-pointer"
+                          >
+                            {c.label}
+                          </button>
+                          {Array.isArray(c.subcategories) && c.subcategories.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {c.subcategories.map((sub) => (
+                                <button
+                                  key={sub}
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileMenuOpen(false);
+                                    goShopCategory(c.id, sub);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-0.5 border border-[#E8E0D4] bg-[#FDFBF5] text-[10.5px] font-body text-[#625B54] hover:border-[#8B4726] hover:text-[#221C18] rounded-[4px] cursor-pointer"
+                                >
+                                  <SubcategoryIcon name={sub} className="w-[15px] h-[15px]" />
+                                  <span>{sub}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {[
+                { label: "About Us", route: "about" },
+                { label: "Contact Us", route: "contact" }
+              ].map((item) => {
+                const isActive = route === item.route;
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate(item.route);
+                    }}
+                    className={`w-full py-2.5 flex items-center justify-between cursor-pointer ${isActive ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+                  >
+                    <span>{item.label}</span>
+                    <span className="material-symbols-outlined text-[16px] text-[#9A9086]" aria-hidden="true">
+                      chevron_right
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="pt-3 border-t border-[#E8E0D4] flex items-center justify-between gap-2">
               <button
-    type="button"
-    onClick={() => {
-      setMobileMenuOpen(false);
-      navigate("orders");
-    }}
-    className="font-label text-[12px] font-medium text-[#221C18] underline underline-offset-2 cursor-pointer"
-  >
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate("orders");
+                }}
+                className="font-label text-[12px] font-medium text-[#221C18] underline underline-offset-2 cursor-pointer"
+              >
                 Track Orders
               </button>
               <GlassButton
-    variant="primary"
-    size="sm"
-    onClick={() => {
-      setMobileMenuOpen(false);
-      navigate(profile.isSignedIn ? "profile" : "auth");
-    }}
-  >
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate(profile.isSignedIn ? "profile" : "auth");
+                }}
+              >
                 {profile.isSignedIn ? "My Account" : "Sign In / OTP"}
               </GlassButton>
             </div>
-          </div>}
+          </div>
+        )}
       </header>
 
       {
@@ -952,10 +1007,8 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
   }
       <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} />
 
-      {
-    /* Gemini AI Chatbot Widget */
-  }
-      <GeminiChatWidget />
+      {/* Gemini AI Chatbot Widget — ONLY on Home Page */}
+      {route === "home" && <GeminiChatWidget />}
 
       {
     /* Multi-Column Natural Shankh-Inspired Storefront Footer */

@@ -734,10 +734,10 @@ const CartCheckoutPage = () => {
                       key={item.lineId}
                       className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-4 transition-all hover:border-light-primary/40 shadow-xs"
                     >
-                      {/* Product Thumbnail */}
+                      {/* Product Thumbnail — Larger & Prominent */}
                       <div
                         onClick={() => navigate("product", { productId: prod.id })}
-                        className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-white/80 border border-light-outline-variant/60 shadow-2xs shrink-0 cursor-pointer group flex items-center justify-center self-start sm:self-center"
+                        className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-white/90 border border-light-outline-variant/60 shadow-xs shrink-0 cursor-pointer group flex items-center justify-center self-center"
                       >
                         <SmartImage
                           imageKey={itemImageKey}
@@ -850,7 +850,7 @@ const CartCheckoutPage = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant/60 pb-3">
                   <div>
                     <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 1 · Guest or Signed-In</span>
-                    <h2 className="font-headline text-[18px] sm:text-headline-md text-light-on-surface whitespace-nowrap">Customer Details &amp; OTP</h2>
+                    <h2 className="font-headline text-headline-md text-light-on-surface whitespace-nowrap">Customer Details &amp; OTP</h2>
                   </div>
                   {profile.authProvider !== "Google OAuth" ? (
                     <GlassButton
