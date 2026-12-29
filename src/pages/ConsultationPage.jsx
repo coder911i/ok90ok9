@@ -34,9 +34,9 @@ const ConsultationPage = () => {
   const [slotLabel, setSlotLabel] = useState(consultationSlots[0]?.timeLabel ?? "10:30 AM – 11:15 AM");
   const [mode, setMode] = useState(serviceObj?.modes[0] ?? "Video");
   const [paymentMode, setPaymentMode] = useState("Online Gateway");
-  const [customerName, setCustomerName] = useState(profile.fullName || "");
-  const [customerPhone, setCustomerPhone] = useState(profile.phone || "");
-  const [customerEmail, setCustomerEmail] = useState(profile.email || "");
+  const [customerName, setCustomerName] = useState(profile.isSignedIn ? profile.fullName || "" : "");
+  const [customerPhone, setCustomerPhone] = useState(profile.isSignedIn ? profile.phone || "" : "");
+  const [customerEmail, setCustomerEmail] = useState(profile.isSignedIn ? profile.email || "" : "");
   const [birthDate, setBirthDate] = useState("");
   const [birthTime, setBirthTime] = useState("");
   const [birthPlace, setBirthPlace] = useState("");

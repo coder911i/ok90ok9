@@ -4,6 +4,7 @@ import { formatINR, MULANK_DATA } from "../data/seedData";
 import { CornerMandala } from "./ShopByRashiBanner";
 import { SmartImage } from "./SmartImage";
 import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "./SubcategoryIcon";
+import { AstroDatePicker } from "./ui/AstroDatePicker";
 
 const MUKHI_GOALS = [
   { id: "peace", label: "Peace & Mental Calm", mukhi: 5, desc: "Panchmukhi for Guru wisdom" },
@@ -236,15 +237,14 @@ export const HomepageCalculatorsSection = ({
                 </span>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-label text-[11px] uppercase tracking-wider text-[#5E554D] font-semibold">
-                  Calculate by Birth Date (Optional)
-                </label>
-                <input
-                  type="date"
+              <div className="flex flex-col gap-1.5 min-w-0 w-full">
+                <AstroDatePicker
+                  label="Calculate by Birth Date (Optional)"
                   value={rudrakshaDob}
-                  onChange={(e) => handleRudrakshaDob(e.target.value)}
-                  className="w-full bg-[#FDFBF5] border border-[#DFCEB0] rounded-[12px] px-3.5 py-2 font-mono text-sm font-medium text-[#221C18] focus:outline-none focus:border-[#8B4726]"
+                  onChange={(iso) => handleRudrakshaDob(iso)}
+                  placeholder="Select birth date (DD/MM/YYYY)"
+                  containerClassName="w-full min-w-0"
+                  className="!bg-[#FDFBF5] !border-[#DFCEB0] focus:!border-[#8B4726]"
                 />
               </div>
 
@@ -313,20 +313,19 @@ export const HomepageCalculatorsSection = ({
                 </span>
               </div>
 
-              <form onSubmit={calculateNumerology} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="font-label text-[11px] uppercase tracking-wider text-[#5E554D] font-semibold">
-                    Calculate by Birth Date
-                  </label>
-                  <input
-                    type="date"
+              <form onSubmit={calculateNumerology} className="flex flex-col gap-4 min-w-0 w-full">
+                <div className="flex flex-col gap-1.5 min-w-0 w-full">
+                  <AstroDatePicker
+                    label="Calculate by Birth Date"
                     value={numerologyDob}
-                    onChange={(e) => handleNumerologyDob(e.target.value)}
-                    className="w-full bg-[#FDFBF5] border border-[#DFCEB0] rounded-[12px] px-3.5 py-2 font-mono text-sm font-medium text-[#221C18] focus:outline-none focus:border-[#8B4726]"
+                    onChange={(iso) => handleNumerologyDob(iso)}
+                    placeholder="Select birth date (DD/MM/YYYY)"
+                    containerClassName="w-full min-w-0"
+                    className="!bg-[#FDFBF5] !border-[#DFCEB0] focus:!border-[#8B4726]"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5 min-w-0 w-full">
                   <label className="font-label text-[11px] uppercase tracking-wider text-[#5E554D] font-semibold">
                     Mobile Number Root (Optional)
                   </label>
@@ -336,7 +335,7 @@ export const HomepageCalculatorsSection = ({
                     value={mobileInput}
                     onChange={(e) => setMobileInput(e.target.value.replace(/\D/g, "").slice(0, 10))}
                     placeholder="Enter 10-digit mobile number"
-                    className="w-full bg-[#FDFBF5] border border-[#DFCEB0] rounded-[12px] px-3.5 py-2.5 font-mono text-sm font-medium text-[#221C18] focus:outline-none focus:border-[#8B4726]"
+                    className="w-full max-w-full min-w-0 box-border bg-[#FDFBF5] border border-[#DFCEB0] rounded-[12px] px-3.5 py-2.5 font-body text-sm font-medium tabular-nums text-[#221C18] focus:outline-none focus:border-[#8B4726]"
                   />
                 </div>
 

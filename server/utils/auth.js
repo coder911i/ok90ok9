@@ -1,12 +1,27 @@
 import crypto from "node:crypto";
 import { isRealEnvValue, parseJwtTtlSeconds } from "./env.js";
+const MIN_JWT_SECRET_LENGTH = 32;
+function assertProductionJwtSecret() {
+  if (process.env.NODE_ENV !== "production") return;
+  const envSecret = process.env.JWT_SECRET?.trim() || "";
+  if (!isRealEnvValue(envSecret) || envSecret.length < MIN_JWT_SECRET_LENGTH) {
+    throw new Error(
+      `JWT_SECRET must be set to a real value of at least ${MIN_JWT_SECRET_LENGTH} characters when NODE_ENV=production.`
+    );
+  }
+}
 function getJwtSigningSecret(store) {
-  const envSecret = process.env.JWT_SECRET?.trim();
-  if (isRealEnvValue(envSecret) && envSecret.length >= 32) {
+  const envSecret = process.env.JWT_SECRET?.trim() || "";
+  if (isRealEnvValue(envSecret) && envSecret.length >= MIN_JWT_SECRET_LENGTH) {
     return envSecret;
   }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `JWT_SECRET must be set to a real value of at least ${MIN_JWT_SECRET_LENGTH} characters when NODE_ENV=production.`
+    );
+  }
   const existing = store.getKv("server_jwt_secret", null);
-  if (existing?.secret && existing.secret.length >= 32) {
+  if (existing?.secret && existing.secret.length >= MIN_JWT_SECRET_LENGTH) {
     return existing.secret;
   }
   const generated = crypto.randomBytes(48).toString("base64url");
@@ -28,9 +43,11 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 function signToken(payload, secret, ttlSeconds = parseJwtTtlSeconds(process.env.JWT_EXPIRES_IN)) {
+  const nowMs = Date.now();
   const fullPayload = {
     ...payload,
-    exp: Math.floor(Date.now() / 1e3) + ttlSeconds
+    iatMs: nowMs,
+    exp: Math.floor(nowMs / 1e3) + ttlSeconds
   };
   const headerB64 = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const bodyB64 = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
@@ -56,6 +73,40 @@ function verifyToken(token, secret) {
     return null;
   }
 }
+function getRevocationKeys(decoded) {
+  const keys = [];
+  if (decoded?.sub) keys.push(`sub:${String(decoded.sub).trim()}`);
+  if (decoded?.email) keys.push(`email:${String(decoded.email).trim().toLowerCase()}`);
+  if (decoded?.phone) {
+    const digits = String(decoded.phone).replace(/\D/g, "");
+    if (digits) keys.push(`phone:${digits}`);
+  }
+  return keys;
+}
+function revokeSubjectTokens(store, decoded) {
+  const keys = getRevocationKeys(decoded);
+  if (keys.length === 0) return;
+  const current = store.getKv("auth_revocations", {});
+  const next = current && typeof current === "object" ? { ...current } : {};
+  const cutoffMs = Date.now();
+  for (const key of keys) {
+    next[key] = cutoffMs;
+  }
+  store.setKv("auth_revocations", next);
+}
+function isTokenRevoked(store, decoded) {
+  if (!decoded) return true;
+  const revocations = store.getKv("auth_revocations", null);
+  if (!revocations || typeof revocations !== "object") return false;
+  const issuedMs = Number(decoded.iatMs || 0);
+  for (const key of getRevocationKeys(decoded)) {
+    const cutoff = Number(revocations[key] || 0);
+    if (cutoff > 0 && (!issuedMs || issuedMs <= cutoff)) {
+      return true;
+    }
+  }
+  return false;
+}
 function extractBearerToken(req) {
   const auth = req.headers.authorization;
   if (auth && auth.startsWith("Bearer ")) {
@@ -76,8 +127,8 @@ function requireAuth(store) {
       return;
     }
     const decoded = verifyToken(token, getJwtSigningSecret(store));
-    if (!decoded) {
-      res.status(401).json({ success: false, message: "Session expired or invalid. Please sign in again." });
+    if (!decoded || isTokenRevoked(store, decoded)) {
+      res.status(401).json({ success: false, message: "Session expired or revoked. Please sign in again." });
       return;
     }
     req.auth = decoded;
@@ -109,12 +160,15 @@ function requireAdminOwner(store) {
   };
 }
 export {
+  assertProductionJwtSecret,
   extractBearerToken,
   getJwtSigningSecret,
   hashPassword,
+  isTokenRevoked,
   requireAdminOwner,
   requireAuth,
   requireStaff,
+  revokeSubjectTokens,
   signToken,
   verifyPassword,
   verifyToken

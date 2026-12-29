@@ -215,7 +215,7 @@ test("createRateLimiter enforces max threshold and sets Retry-After header", () 
 });
 test("Uploads proxy rejects path traversal attempts", async () => {
   const res = await fetch(`${origin}/uploads/..%2fpackage.json`);
-  assert.ok(res.status === 400 || res.status === 404);
+  assert.ok(res.status === 400 || res.status === 403 || res.status === 404);
 });
 test("Public /coupons hides inactive coupons and /products/:id hides draft products", async () => {
   const saveCoupon = await fetch(`${baseUrl}/coupons`, {
@@ -254,7 +254,9 @@ test("Public /coupons hides inactive coupons and /products/:id hides draft produ
 });
 test("Production mode blocks devOtp, dev2faCode, and unverified Google sign-in", async () => {
   const prevEnv = process.env.NODE_ENV;
+  const prevJwt = process.env.JWT_SECRET;
   process.env.NODE_ENV = "production";
+  process.env.JWT_SECRET = "TestProdJwtSecret_AtLeast32CharsLong_2026!";
   try {
     const otpRes = await fetch(`${baseUrl}/auth/otp/send`, {
       method: "POST",
@@ -286,6 +288,8 @@ test("Production mode blocks devOtp, dev2faCode, and unverified Google sign-in",
     assert.equal(admJson.data?.dev2faCode, void 0);
   } finally {
     process.env.NODE_ENV = prevEnv;
+    if (prevJwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prevJwt;
   }
 });
 test("POST /api/v1/gemini-chat rejects empty or invalid message arrays", async () => {

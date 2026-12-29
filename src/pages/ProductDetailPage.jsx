@@ -56,7 +56,7 @@ const ProductDetailPage = () => {
   const [pinChecking, setPinChecking] = useState(false);
   const [certModalOpen, setCertModalOpen] = useState(false);
   const [reviewSort, setReviewSort] = useState("newest");
-  const [revName, setRevName] = useState(profile.fullName);
+  const [revName, setRevName] = useState(profile.isSignedIn ? profile.fullName || "" : "");
   const [revStars, setRevStars] = useState(5);
   const [revText, setRevText] = useState("");
   const [revPhotoNote, setRevPhotoNote] = useState("");
@@ -769,7 +769,7 @@ const ProductDetailPage = () => {
                 <span className="font-title text-[13px] font-semibold text-[#221C18]">
                   Check Delivery Date
                 </span>
-                <span className="font-mono text-[11px] text-[#625B54]">Pan-India Dispatch</span>
+                <span className="font-label text-[11px] text-[#625B54]">Pan-India Dispatch</span>
               </div>
               <form onSubmit={handleCheckPin} className="flex flex-row gap-2">
                 <GlassInput
@@ -777,9 +777,9 @@ const ProductDetailPage = () => {
     maxLength={6}
     value={pinInput}
     onChange={(e) => setPinInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-    placeholder="Enter 6-digit PIN (e.g. 251001)"
+    placeholder="Enter your 6-digit delivery PIN"
     containerClassName="flex-1 min-w-0"
-    className="font-mono tabular-nums"
+    className="font-body tabular-nums"
   />
                 <GlassButton type="submit" variant="primary" size="md" rounded="lg" disabled={pinChecking} className="shrink-0 whitespace-nowrap">
                   {pinChecking ? "Checking..." : "Check PIN"}

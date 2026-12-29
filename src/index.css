@@ -147,6 +147,9 @@
 
   .glass-input {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     min-height: 42px;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.82);
@@ -165,12 +168,25 @@
 
   .glass-input-dark {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     min-height: 42px;
     border-radius: 12px;
     background: rgba(18, 26, 54, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.16);
     color: #F6FEFF;
     transition: border-color 150ms, box-shadow 150ms, background-color 150ms;
+  }
+
+  input[type="date"],
+  input[type="time"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   .glass-input-dark:focus {
@@ -425,6 +441,35 @@ body {
 
 .animate-marquee:hover {
   animation-play-state: paused;
+}
+
+.collections-marquee-viewport,
+.bestseller-marquee-viewport {
+  width: 100%;
+  overflow: hidden;
+}
+
+.collections-marquee-track,
+.bestseller-marquee-track {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  width: max-content;
+  will-change: transform;
+  animation-play-state: running;
+}
+
+.collections-marquee-track {
+  animation: marqueeScroll 36s linear infinite;
+}
+
+.bestseller-marquee-track {
+  animation: marqueeScroll 44s linear infinite;
+}
+
+.collections-marquee-track:hover,
+.bestseller-marquee-track:hover {
+  animation-play-state: running;
 }
 
 @keyframes drawerSlideIn {

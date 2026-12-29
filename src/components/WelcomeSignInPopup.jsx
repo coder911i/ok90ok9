@@ -285,11 +285,12 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
               ) : (
                 <input
                   type="tel"
+                  autoComplete="off"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 98100 44210"
+                  placeholder="Enter 10-digit mobile number"
                   required
-                  className="glass-input px-3.5 text-[13px] font-mono text-center"
+                  className="glass-input px-3.5 text-[13px] font-body tabular-nums text-center"
                 />
               )}
 

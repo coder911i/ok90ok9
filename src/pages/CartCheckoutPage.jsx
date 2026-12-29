@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ConfiguredCouriersRow, CourierLogo, detectCourierKey } from "../components/CourierLogos";
+import { PaymentMethodBadges, PaymentTrustStrip } from "../components/PaymentLogos";
 import { SmartImage } from "../components/SmartImage";
 import { StorefrontLayout } from "../components/StorefrontLayout";
 import { formatCouponBenefit, getActiveCoupons } from "../components/ui/CouponBadgeStrip";
@@ -25,23 +26,59 @@ function submitPayuHostedForm(action, params) {
   form.submit();
   return true;
 }
+const DELIVERY_COUNTRIES = [
+  "India",
+  "United States",
+  "United Kingdom",
+  "United Arab Emirates",
+  "Canada",
+  "Australia",
+  "Singapore",
+  "Germany",
+  "France",
+  "Nepal",
+  "Mauritius",
+  "Malaysia",
+  "New Zealand",
+  "Other Worldwide"
+];
 const INDIAN_STATES = [
-  { name: "Uttar Pradesh", code: "UP" },
+  { name: "Andhra Pradesh", code: "AP" },
+  { name: "Arunachal Pradesh", code: "AR" },
+  { name: "Assam", code: "AS" },
+  { name: "Bihar", code: "BR" },
+  { name: "Chandigarh", code: "CH" },
+  { name: "Chhattisgarh", code: "CG" },
+  { name: "Dadra & Nagar Haveli and Daman & Diu", code: "DN" },
   { name: "Delhi", code: "DL" },
-  { name: "Maharashtra", code: "MH" },
+  { name: "Goa", code: "GA" },
+  { name: "Gujarat", code: "GJ" },
+  { name: "Haryana", code: "HR" },
+  { name: "Himachal Pradesh", code: "HP" },
+  { name: "Jammu & Kashmir", code: "JK" },
+  { name: "Jharkhand", code: "JH" },
   { name: "Karnataka", code: "KA" },
+  { name: "Kerala", code: "KL" },
+  { name: "Ladakh", code: "LA" },
+  { name: "Lakshadweep", code: "LD" },
+  { name: "Madhya Pradesh", code: "MP" },
+  { name: "Maharashtra", code: "MH" },
+  { name: "Manipur", code: "MN" },
+  { name: "Meghalaya", code: "ML" },
+  { name: "Mizoram", code: "MZ" },
+  { name: "Nagaland", code: "NL" },
+  { name: "Odisha", code: "OD" },
+  { name: "Puducherry", code: "PY" },
+  { name: "Punjab", code: "PB" },
+  { name: "Rajasthan", code: "RJ" },
+  { name: "Sikkim", code: "SK" },
   { name: "Tamil Nadu", code: "TN" },
   { name: "Telangana", code: "TS" },
-  { name: "Gujarat", code: "GJ" },
-  { name: "Rajasthan", code: "RJ" },
-  { name: "West Bengal", code: "WB" },
-  { name: "Haryana", code: "HR" },
-  { name: "Punjab", code: "PB" },
+  { name: "Tripura", code: "TR" },
+  { name: "Uttar Pradesh", code: "UP" },
   { name: "Uttarakhand", code: "UK" },
-  { name: "Kerala", code: "KL" },
-  { name: "Madhya Pradesh", code: "MP" },
-  { name: "Bihar", code: "BR" },
-  { name: "Assam", code: "AS" }
+  { name: "West Bengal", code: "WB" },
+  { name: "Andaman & Nicobar Islands", code: "AN" }
 ];
 const cleanStreet = (value, city, state, pincode) => {
   const raw = String(value || "").trim();
@@ -105,7 +142,7 @@ const CartCheckoutPage = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otpChallengeId, setOtpChallengeId] = useState("");
   const [otpCode, setOtpCode] = useState("");
-  const [otpVerified, setOtpVerified] = useState(profile.isSignedIn);
+  const [otpVerified, setOtpVerified] = useState(() => Boolean(profile.isSignedIn && profile.authProvider === "Mobile OTP"));
   const [otpMessage, setOtpMessage] = useState(null);
   const [resendTimer, setResendTimer] = useState(0);
   const [idempotencyKey, setIdempotencyKey] = useState(() => `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
@@ -114,10 +151,10 @@ const CartCheckoutPage = () => {
   }, [activeCartLines.length, subtotal]);
   useEffect(() => {
     if (profile.isSignedIn) {
-      setOtpVerified(true);
-      if (profile.fullName) setCustomerName(profile.fullName);
-      if (profile.phone) setCustomerPhone(profile.phone);
-      if (profile.email) setCustomerEmail(profile.email);
+      if (profile.authProvider === "Mobile OTP") setOtpVerified(true);
+      if (profile.fullName) setCustomerName((prev) => prev || profile.fullName);
+      if (profile.phone) setCustomerPhone((prev) => prev || profile.phone);
+      if (profile.email) setCustomerEmail((prev) => prev || profile.email);
     }
   }, [profile]);
   useEffect(() => {
@@ -125,68 +162,73 @@ const CartCheckoutPage = () => {
     const t = setTimeout(() => setResendTimer((r) => Math.max(0, r - 1)), 1e3);
     return () => clearTimeout(t);
   }, [resendTimer]);
-  const [street, setStreet] = useState(() => guestCheckout ? "" : cleanStreet(defaultAddress?.street || "", defaultAddress?.city || "", defaultAddress?.state || "", defaultAddress?.pincode || ""));
-  const [city, setCity] = useState(() => guestCheckout ? "" : defaultAddress?.city || "");
-  const [stateName, setStateName] = useState(() => guestCheckout ? "Uttar Pradesh" : defaultAddress?.state || "Uttar Pradesh");
-  const [stateCode, setStateCode] = useState(() => guestCheckout ? "UP" : defaultAddress?.stateCode || "UP");
-  const [pincode, setPincode] = useState(() => guestCheckout ? "" : defaultAddress?.pincode || "");
-  const [pinLoading, setPinLoading] = useState(() => !guestCheckout && Boolean((defaultAddress?.pincode || "").replace(/\D/g, "").length === 6));
-  const [pinResult, setPinResult] = useState(() => ({
-    pincode: guestCheckout ? "" : defaultAddress?.pincode || "",
-    serviceable: false,
-    apiError: false,
-    pending: !guestCheckout,
-    city: guestCheckout ? "" : defaultAddress?.city || "",
-    state: guestCheckout ? "" : defaultAddress?.state || "",
-    stateCode: guestCheckout ? "" : defaultAddress?.stateCode || "",
-    estimatedDays: 0,
-    estimatedDateLabel: "",
-    originalFare: 0,
-    roundedFare: 0,
-    shippingFee: 0,
-    roundingSource: "pending",
-    codAvailable: false,
-    codFee: shippingRules.codCharge,
-    courierName: "",
-    dispatchSla: guestCheckout ? "Enter a valid 6-digit Indian PIN code" : "Checking shipping rate...",
-    message: guestCheckout ? "Enter a valid 6-digit Indian PIN code to check delivery & COD." : "Checking delivery availability & shipping cost..."
-  }));
+  const [deliveryCountry, setDeliveryCountry] = useState(() => defaultAddress?.country || "India");
+  const isIndiaDelivery = deliveryCountry === "India";
+  const [street, setStreet] = useState(() => guestCheckout || !defaultAddress ? "" : cleanStreet(defaultAddress.street || "", defaultAddress.city || "", defaultAddress.state || "", defaultAddress.pincode || ""));
+  const [city, setCity] = useState(() => guestCheckout || !defaultAddress ? "" : defaultAddress.city || "");
+  const [stateName, setStateName] = useState(() => guestCheckout || !defaultAddress ? "" : defaultAddress.state || "");
+  const [stateCode, setStateCode] = useState(() => guestCheckout || !defaultAddress ? "" : defaultAddress.stateCode || "");
+  const [pincode, setPincode] = useState(() => guestCheckout || !defaultAddress ? "" : defaultAddress.pincode || "");
+  const [pinLoading, setPinLoading] = useState(false);
+  const [pinResult, setPinResult] = useState(() => verifyPinCode("", subtotal, "India"));
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
   const [billingAddress, setBillingAddress] = useState("");
   useEffect(() => {
     let active = true;
-    const clean = pincode.replace(/\D/g, "");
-    if (clean.length === 6) {
+    const trimmed = pincode.trim();
+    if (!trimmed) {
+      setPinLoading(false);
+      setPinResult(verifyPinCode("", subtotal, deliveryCountry));
+      return () => {
+        active = false;
+      };
+    }
+    const readyToQuery = isIndiaDelivery ? trimmed.replace(/\D/g, "").length === 6 : trimmed.length >= 3;
+    if (readyToQuery) {
       setPinLoading(true);
-      void verifyPinCodeRemote(clean, subtotal).then((remoteRes) => {
+      void verifyPinCodeRemote(trimmed, subtotal, false, deliveryCountry).then((remoteRes) => {
         if (!active) return;
         setPinResult(remoteRes);
         setPinLoading(false);
       });
     } else {
       setPinLoading(false);
-      setPinResult(verifyPinCode(clean, subtotal));
+      setPinResult(verifyPinCode(trimmed, subtotal, deliveryCountry));
     }
     return () => {
       active = false;
     };
-  }, [subtotal]);
-  const handleCheckPin = async (value) => {
-    const clean = (value ?? pincode).replace(/\D/g, "").slice(0, 6);
+  }, [subtotal, deliveryCountry]);
+  const handleCheckPin = async (value, countryOverride) => {
+    const activeCountry = countryOverride ?? deliveryCountry;
+    const indiaMode = activeCountry === "India";
+    const rawVal = value ?? pincode;
+    const clean = indiaMode ? rawVal.replace(/\D/g, "").slice(0, 6) : rawVal.slice(0, 12);
     setPincode(clean);
-    if (clean.length !== 6) {
+    const readyToQuery = indiaMode ? clean.length === 6 : clean.trim().length >= 3;
+    if (!readyToQuery) {
       setPinLoading(false);
-      setPinResult(verifyPinCode(clean, subtotal));
+      setPinResult(verifyPinCode(clean, subtotal, activeCountry));
       return;
     }
     setPinLoading(true);
-    const remoteRes = await verifyPinCodeRemote(clean, subtotal, paymentMethod === "COD");
+    const remoteRes = await verifyPinCodeRemote(clean, subtotal, paymentMethod === "COD", activeCountry);
     setPinResult(remoteRes);
     setPinLoading(false);
     if (remoteRes.serviceable) {
-      setCity(remoteRes.city);
-      setStateName(remoteRes.state);
-      setStateCode(remoteRes.stateCode);
+      if (remoteRes.city && !city.trim()) setCity(remoteRes.city);
+      if (indiaMode) {
+        const matched = INDIAN_STATES.find(
+          (s) => s.code === remoteRes.stateCode || s.name.toLowerCase() === String(remoteRes.state || "").toLowerCase()
+        );
+        if (matched) {
+          setStateName(matched.name);
+          setStateCode(matched.code);
+        }
+      } else {
+        setStateName(activeCountry);
+        setStateCode("EX");
+      }
     }
   };
   const [couponInput, setCouponInput] = useState("");
@@ -266,13 +308,15 @@ const CartCheckoutPage = () => {
   const handleSelectSavedAddress = async (addrId) => {
     const addr = addresses.find((a) => a.id === addrId);
     if (!addr) return;
+    const addrCountry = addr.country || "India";
+    setDeliveryCountry(addrCountry);
     setStreet(cleanStreet(addr.street, addr.city, addr.state, addr.pincode));
     setCity(addr.city);
     setStateName(addr.state);
     setStateCode(addr.stateCode);
     setPincode(addr.pincode);
     setPinLoading(true);
-    const remote = await verifyPinCodeRemote(addr.pincode, subtotal, paymentMethod === "COD");
+    const remote = await verifyPinCodeRemote(addr.pincode, subtotal, paymentMethod === "COD", addrCountry);
     setPinResult(remote);
     setPinLoading(false);
   };
@@ -287,21 +331,26 @@ const CartCheckoutPage = () => {
       setCheckoutError("Please complete your name, mobile number, and email address.");
       return;
     }
-    if (!otpVerified) {
+    if (!otpVerified && profile.authProvider !== "Google OAuth") {
       setCheckoutError("Please verify your mobile OTP (or sign in via Google) before placing the order.");
       return;
     }
-    const cleanedStreet = cleanStreet(street, city, stateName, pincode);
+    if (isIndiaDelivery && !stateCode) {
+      setCheckoutError("Please select your delivery State / UT.");
+      return;
+    }
+    const cleanedStreet = cleanStreet(street, city, stateName || deliveryCountry, pincode);
     if (!cleanedStreet.trim() || !city.trim() || !pinResult.serviceable) {
       setCheckoutError(pinResult.serviceable ? "Please enter your complete delivery street address." : pinResult.message);
       return;
     }
     if (paymentMethod === "COD" && !pinResult.codAvailable) {
-      setCheckoutError(`COD unavailable for PIN ${pincode} or order values above ${formatINR(shippingRules.codMaxOrderValue)}.`);
+      setCheckoutError(`COD unavailable for Postal/PIN ${pincode} or order values above ${formatINR(shippingRules.codMaxOrderValue)}.`);
       return;
     }
     setIsPlacing(true);
-    const shippingFull = `${cleanedStreet.trim()}, ${city.trim()}, ${stateName} (${stateCode}) - ${pincode}`;
+    const regionLabel = isIndiaDelivery ? `${stateName} (${stateCode})` : deliveryCountry;
+    const shippingFull = `${cleanedStreet.trim()}, ${city.trim()}, ${regionLabel} - ${pincode}`;
     const billingFull = billingSameAsShipping ? shippingFull : billingAddress.trim() || shippingFull;
     const result = await placeOrder({
       idempotencyKey,
@@ -311,8 +360,9 @@ const CartCheckoutPage = () => {
       shippingAddressText: shippingFull,
       billingAddressText: billingFull,
       city,
-      state: stateName,
-      stateCode,
+      state: isIndiaDelivery ? stateName : deliveryCountry,
+      stateCode: isIndiaDelivery ? stateCode : "EX",
+      country: deliveryCountry,
       pincode,
       paymentMethod,
       couponCode: activeCoupon?.code,
@@ -649,16 +699,16 @@ const CartCheckoutPage = () => {
               {
     /* Free Shipping Progress Bar (driven strictly by real DB shippingRules) */
   }
-              {freeShipThreshold > 0 && <div className="bg-[#FDFBF5] border border-[#E8E0D4] px-4 py-3 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 text-[12px] font-label">
+              {freeShipThreshold > 0 && <div className="bg-[#FDFBF5] border border-[#E8E0D4] rounded-xl px-4 py-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 text-[12.5px] font-body">
                     <span className="text-[#221C18]">
                       {freeShipRemaining > 0 ? <>
-                          Add <strong className="font-mono text-[#8B4726] tabular-nums">{formatINR(freeShipRemaining)}</strong> more for <strong>Free Insured Shipping</strong>
+                          Add <strong className="font-semibold text-[#8B4726] tabular-nums">{formatINR(freeShipRemaining)}</strong> more for <strong>Free Insured Shipping</strong>
                         </> : <span className="text-[#5A8759] font-semibold">You have unlocked Free Insured Shipping</span>}
                     </span>
-                    <span className="font-mono text-[11px] text-[#625B54] tabular-nums shrink-0">{freeShipProgress}%</span>
+                    <span className="font-label text-[11.5px] font-semibold text-[#625B54] tabular-nums shrink-0">{freeShipProgress}%</span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#E8E0D4] overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#E8E0D4] rounded-full overflow-hidden">
                     <div
     className={`h-full transition-all duration-300 ${freeShipRemaining === 0 ? "bg-[#5A8759]" : "bg-[#8B4726]"}`}
     style={{ width: `${freeShipProgress}%` }}
@@ -690,13 +740,13 @@ const CartCheckoutPage = () => {
     >
                           {prod.name}
                         </button>
-                        <p className="font-body text-body-md text-light-on-surface-variant">
-                          Variant: <strong>{item.variantLabel}</strong> · SKU:{" "}
-                          <span className="font-mono text-mono-sm text-light-primary">{item.sku}</span>
+                        <p className="font-body text-[13px] text-light-on-surface-variant mt-0.5 leading-snug">
+                          Variant: <strong className="text-light-on-surface">{item.variantLabel}</strong> · SKU:{" "}
+                          <span className="font-label font-semibold text-light-primary tracking-wide">{item.sku}</span>
                         </p>
-                        <p className="font-mono text-mono-sm text-light-on-surface-variant mt-0.5 tabular-nums">
-                          Unit: {formatINR(item.unitPrice)}
-                          {item.unitMrp > item.unitPrice && <span className="line-through ml-2">{formatINR(item.unitMrp)}</span>}
+                        <p className="font-body text-[13px] text-light-on-surface-variant mt-1 tabular-nums">
+                          Unit: <span className="font-semibold text-light-on-surface">{formatINR(item.unitPrice)}</span>
+                          {item.unitMrp > item.unitPrice && <span className="line-through ml-1.5 opacity-70">{formatINR(item.unitMrp)}</span>}
                           {item.energizeRequested && " · Free Blessing Included"}
                         </p>
                       </div>
@@ -707,7 +757,7 @@ const CartCheckoutPage = () => {
       type="button"
       onClick={() => updateCartQuantity(item.lineId, -1)}
       aria-label="Decrease quantity"
-      className="w-8 h-8 rounded-full font-mono text-mono-md hover:bg-white/80 cursor-pointer"
+      className="w-8 h-8 rounded-full font-body text-[15px] font-semibold hover:bg-white/80 cursor-pointer"
     >
                               -
                             </button>
@@ -718,21 +768,21 @@ const CartCheckoutPage = () => {
       value={item.quantity}
       onChange={(e) => setCartQuantityDirect(item.lineId, Number(e.target.value) || 1)}
       aria-label="Direct quantity"
-      className="w-11 text-center font-mono text-mono-md tabular-nums bg-transparent focus:outline-none"
+      className="w-11 text-center font-body text-[14px] font-semibold tabular-nums bg-transparent focus:outline-none"
     />
                             <button
       type="button"
       onClick={() => updateCartQuantity(item.lineId, 1)}
       aria-label="Increase quantity"
-      className="w-8 h-8 rounded-full font-mono text-mono-md hover:bg-white/80 cursor-pointer"
+      className="w-8 h-8 rounded-full font-body text-[15px] font-semibold hover:bg-white/80 cursor-pointer"
     >
                               +
                             </button>
                           </div>}
-                        {useBuyNowMode && <span className="font-mono text-mono-md tabular-nums px-3 py-1 glass-subtle rounded-full">
+                        {useBuyNowMode && <span className="font-body text-[13.5px] font-semibold tabular-nums px-3 py-1 glass-subtle rounded-full">
                             Qty: {item.quantity}
                           </span>}
-                        <span className="font-mono text-mono-md tabular-nums min-w-[82px] text-right font-semibold">
+                        <span className="font-body text-[15px] tabular-nums min-w-[82px] text-right font-bold text-light-on-surface">
                           {formatINR(item.unitPrice * item.quantity)}
                         </span>
                         {!useBuyNowMode && <GlassButton
@@ -782,32 +832,35 @@ const CartCheckoutPage = () => {
                   <GlassInput
     label="Full Name *"
     type="text"
+    autoComplete="off"
     value={customerName}
     onChange={(e) => setCustomerName(e.target.value)}
-    placeholder="e.g. Aarav Kulkarni"
+    placeholder="Enter your full name"
   />
                   <GlassInput
     label="Email Address (for GST Invoice) *"
     type="email"
+    autoComplete="off"
     value={customerEmail}
     onChange={(e) => setCustomerEmail(e.target.value)}
-    placeholder="name@example.com"
+    placeholder="Enter your email address"
   />
                 </div>
 
                 <div className="glass-subtle rounded-xl p-4 flex flex-col gap-3">
                   <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                     <GlassInput
-    label="Mobile Number (10-digit India) *"
+    label={isIndiaDelivery ? "Mobile Number (10-digit India) *" : "Mobile / WhatsApp Number *"}
     type="tel"
+    autoComplete="off"
     value={customerPhone}
     onChange={(e) => {
       setCustomerPhone(e.target.value);
       setOtpVerified(false);
     }}
-    placeholder="+91 98765 43210"
+    placeholder="Enter 10-digit mobile number"
     containerClassName="flex-1"
-    className="font-mono"
+    className="font-body tabular-nums"
   />
                     {!otpVerified && <GlassButton
     variant="outline"
@@ -822,6 +875,12 @@ const CartCheckoutPage = () => {
                       </span>}
                   </div>
 
+                  {profile.authProvider === "Google OAuth" && !otpVerified && !otpMessage && (
+                    <p className="font-body text-[12px] text-light-on-surface-variant">
+                      Signed in with Google — enter your mobile number for courier delivery updates (OTP optional).
+                    </p>
+                  )}
+
                   {otpSent && !otpVerified && <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                       <GlassInput
     type="text"
@@ -830,7 +889,7 @@ const CartCheckoutPage = () => {
     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
     placeholder="Enter 6-digit OTP"
     containerClassName="flex-1 sm:w-52 sm:flex-none"
-    className="font-mono tracking-widest"
+    className="font-body font-semibold tabular-nums tracking-widest"
   />
                       <GlassButton variant="primary" size="md" onClick={() => void handleVerifyOtp()}>
                         Verify OTP
@@ -843,15 +902,15 @@ const CartCheckoutPage = () => {
               </section>
 
               {
-    /* Step 2: Shipping & Billing + 6-digit PIN Check */
+    /* Step 2: Shipping & Billing + Pan-India / Worldwide PIN Check */
   }
               <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant/60 pb-3">
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 2 · Insured Delivery</span>
-                    <h2 className="font-headline text-headline-md text-light-on-surface">Shipping &amp; Billing Address</h2>
+                    <h2 className="font-headline text-[19px] sm:text-headline-md text-light-on-surface whitespace-nowrap">Shipping &amp; Billing Address</h2>
                   </div>
-                  {addresses.length > 0 && <div className="flex flex-wrap gap-2">
+                  {profile.isSignedIn && addresses.length > 0 && <div className="flex flex-wrap gap-2">
                       {addresses.map((addr) => <GlassButton
     key={addr.id}
     size="xs"
@@ -864,52 +923,91 @@ const CartCheckoutPage = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-                  <div className="sm:col-span-5 flex flex-col gap-1.5">
-                    <span className="font-label text-label-sm text-light-on-surface">6-Digit Delivery PIN Code *</span>
+                  <GlassSelect
+    label="Delivery Country / Region *"
+    value={deliveryCountry}
+    onChange={(e) => {
+      const nextCountry = e.target.value;
+      setDeliveryCountry(nextCountry);
+      if (nextCountry !== "India") {
+        setStateCode("EX");
+        setStateName(nextCountry);
+      } else {
+        setStateCode("");
+        setStateName("");
+      }
+      setPincode("");
+      setPinLoading(false);
+      setPinResult(verifyPinCode("", subtotal, nextCountry));
+    }}
+    containerClassName="sm:col-span-5"
+  >
+                    {DELIVERY_COUNTRIES.map((country) => <option key={country} value={country}>
+                        {country === "India" ? "India (All States & UTs)" : country}
+                      </option>)}
+                  </GlassSelect>
+
+                  <div className="sm:col-span-7 flex flex-col gap-1.5">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      {isIndiaDelivery ? "6-Digit Delivery PIN Code *" : "International Postal / ZIP Code *"}
+                    </span>
                     <div className="flex gap-2">
                       <GlassInput
     type="text"
-    maxLength={6}
+    inputMode={isIndiaDelivery ? "numeric" : "text"}
+    maxLength={isIndiaDelivery ? 6 : 12}
     value={pincode}
     onChange={(e) => handleCheckPin(e.target.value)}
-    placeholder="e.g. 110001"
-    containerClassName="flex-1"
-    className="font-mono tabular-nums"
+    placeholder={isIndiaDelivery ? "Enter your 6-digit PIN" : "e.g. 10001 / SW1A 1AA"}
+    containerClassName="flex-1 min-w-0"
+    className="font-body tabular-nums"
   />
-                      <GlassButton variant="outline" size="md" rounded="xl" onClick={() => handleCheckPin(pincode)}>
+                      <GlassButton variant="outline" size="md" rounded="xl" onClick={() => handleCheckPin(pincode)} className="shrink-0">
                         Check
                       </GlassButton>
                     </div>
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
                   <GlassInput
-    label="City *"
+    label="City / Town *"
     type="text"
     value={city}
     onChange={(e) => setCity(e.target.value)}
-    containerClassName="sm:col-span-4"
+    placeholder="Enter your city"
+    containerClassName="sm:col-span-6"
   />
-                  <GlassSelect
-    label="State (GST Place)"
+                  {isIndiaDelivery ? <GlassSelect
+    label="State / UT (GST Place) *"
     value={stateCode}
     onChange={(e) => {
       const sel = INDIAN_STATES.find((s) => s.code === e.target.value);
       setStateCode(e.target.value);
-      if (sel) setStateName(sel.name);
+      setStateName(sel ? sel.name : "");
     }}
-    containerClassName="sm:col-span-3"
+    containerClassName="sm:col-span-6"
   >
-                    {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>
-                        {s.name} ({s.code})
-                      </option>)}
-                  </GlassSelect>
+                      <option value="">Select State / UT</option>
+                      {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>
+                          {s.name} ({s.code})
+                        </option>)}
+                    </GlassSelect> : <GlassInput
+    label="State / Province / Emirate"
+    type="text"
+    value={stateName}
+    onChange={(e) => setStateName(e.target.value)}
+    placeholder="State or Province"
+    containerClassName="sm:col-span-6"
+  />}
                 </div>
 
                 <div
-    className={`rounded-xl px-4 py-3 font-body text-sm border flex flex-col gap-2 ${pinLoading ? "bg-[#FDFBF5] border-[#E8E0D4] text-[#4A423C]" : pinResult.serviceable ? "bg-success/10 border-success/25 text-success" : "bg-error/10 border-error/25 text-error"}`}
+    className={`rounded-xl px-4 py-3 font-body text-sm border flex flex-col gap-2 ${pinLoading || pinResult.pending ? "bg-[#FDFBF5] border-[#E8E0D4] text-[#4A423C]" : pinResult.serviceable ? "bg-success/10 border-success/25 text-success" : "bg-error/10 border-error/25 text-error"}`}
   >
                   {pinLoading ? <span className="inline-flex items-center gap-2">
                       <span className="w-3.5 h-3.5 rounded-full border-2 border-[#8B4726] border-t-transparent animate-spin" aria-hidden="true" />
-                      <span>Fetching live shipping quote for PIN {pincode || "..."}</span>
+                      <span>Checking delivery coverage &amp; live rate for {pincode || "..."}</span>
                     </span> : <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span>
@@ -933,6 +1031,7 @@ const CartCheckoutPage = () => {
     type="text"
     value={street}
     onChange={(e) => setStreet(e.target.value)}
+    placeholder="Flat, building, street name & landmark"
   />
 
                 <label className="flex items-center gap-2 font-body text-body-md text-light-on-surface-variant cursor-pointer">
@@ -946,7 +1045,7 @@ const CartCheckoutPage = () => {
                 </label>
 
                 {!billingSameAsShipping && <GlassInput
-    label="Billing Street, City &amp; PIN"
+    label="Billing Street, City &amp; PIN / Postal Code"
     type="text"
     value={billingAddress}
     onChange={(e) => setBillingAddress(e.target.value)}
@@ -955,7 +1054,7 @@ const CartCheckoutPage = () => {
               </section>
 
               {
-    /* Step 3: Payment Methods (India) */
+    /* Step 3: Payment Methods (India + Worldwide) */
   }
               <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
                 <div className="border-b border-light-outline-variant/60 pb-3">
@@ -965,14 +1064,14 @@ const CartCheckoutPage = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-    { id: "UPI", label: "UPI (Google Pay / PhonePe / BHIM)", desc: "Intent & collect flow via gateway" },
-    { id: "Card", label: "Debit & Credit Cards", desc: "Gateway-hosted capture · zero card storage" },
-    { id: "NetBanking", label: "Net Banking & Supported Wallets", desc: "All major Indian banks supported" },
+    { id: "UPI", label: "UPI Instant Pay", desc: "Google Pay, PhonePe, Paytm & BHIM UPI" },
+    { id: "Card", label: "Credit & Debit Cards", desc: "Visa, Mastercard & RuPay · Zero card storage" },
+    { id: "NetBanking", label: "Net Banking & Wallets", desc: "All major Indian banks & RBI-approved wallets" },
     {
       id: "COD",
-      label: `Cash on Delivery (+${formatINR(pinResult.codFee)})`,
-      desc: pinResult.codAvailable ? `Available for PIN ${pincode}` : `Unavailable above ${formatINR(shippingRules.codMaxOrderValue)} or remote PIN`,
-      disabled: !pinResult.codAvailable
+      label: isIndiaDelivery ? `Cash on Delivery (+${formatINR(pinResult.codFee)})` : "Cash on Delivery (India Only)",
+      desc: !isIndiaDelivery ? "Worldwide orders require encrypted prepaid checkout" : !pincode ? "Enter delivery PIN above to check COD eligibility" : pinResult.codAvailable ? `Available for PIN ${pincode}` : `Unavailable above ${formatINR(shippingRules.codMaxOrderValue)} or remote PIN`,
+      disabled: !isIndiaDelivery || !pinResult.codAvailable
     }
   ].map((m) => <button
     key={m.id}
@@ -983,10 +1082,13 @@ const CartCheckoutPage = () => {
   >
                       <span className="font-title text-title-md text-light-on-surface">{m.label}</span>
                       <span className="font-body text-body-md text-light-on-surface-variant">{m.desc}</span>
+                      <PaymentMethodBadges methodId={m.id} />
                     </button>)}
                 </div>
 
-                {paymentMethod !== "COD" && <label className="flex items-center gap-2 font-mono text-mono-sm text-light-on-surface-variant pt-1 cursor-pointer">
+                <PaymentTrustStrip />
+
+                {import.meta.env.DEV && paymentMethod !== "COD" && <label className="flex items-center gap-2 font-body text-xs text-light-on-surface-variant pt-1 cursor-pointer">
                     <input
     type="checkbox"
     checked={simulateFailure}
@@ -1011,7 +1113,7 @@ const CartCheckoutPage = () => {
     onChange={(e) => setCouponInput(e.target.value)}
     placeholder="Enter coupon code"
     containerClassName="flex-1"
-    className="font-mono text-mono-sm uppercase"
+    className="font-label text-sm uppercase tracking-wide"
   />
                 <GlassButton variant="outline" size="md" rounded="lg" onClick={() => void handleApplyCoupon()}>
                   Apply
@@ -1028,7 +1130,7 @@ const CartCheckoutPage = () => {
       key={c.code}
       type="button"
       onClick={() => void handleApplyCoupon(c.code)}
-      className={`px-2.5 py-1 text-[11px] font-mono border border-dashed rounded-[3px] transition-colors cursor-pointer ${eligible ? "bg-[#FDFBF5] border-[#8B4726] text-[#221C18] hover:bg-[#221C18] hover:text-white hover:border-[#221C18]" : "bg-white border-[#D5CEC2] text-[#7A7168] hover:border-[#221C18]"}`}
+      className={`px-2.5 py-1 text-[11.5px] font-label border border-dashed rounded-[4px] transition-colors cursor-pointer ${eligible ? "bg-[#FDFBF5] border-[#8B4726] text-[#221C18] hover:bg-[#221C18] hover:text-white hover:border-[#221C18]" : "bg-white border-[#D5CEC2] text-[#7A7168] hover:border-[#221C18]"}`}
       title={eligible ? `${formatCouponBenefit(c)} — click to apply` : `Min order ${formatINR(c.minOrderValue)}`}
     >
                           <strong className="font-semibold">{c.code}</strong> · {formatCouponBenefit(c)}
@@ -1037,7 +1139,7 @@ const CartCheckoutPage = () => {
                   </div>
                 </div>}
               {couponError && <p className="font-body text-[12px] text-error">{couponError}</p>}
-              {activeCoupon && <div className="flex items-center justify-between bg-[#FDFBF5] border border-dashed border-[#5A8759]/40 px-3 py-2 font-mono text-[12px] text-[#5A8759]">
+              {activeCoupon && <div className="flex items-center justify-between bg-[#FDFBF5] border border-dashed border-[#5A8759]/40 rounded-lg px-3 py-2 font-label text-[12px] text-[#5A8759]">
                   <span>{activeCoupon.code} applied ({formatCouponBenefit(activeCoupon)})</span>
                   <button
     type="button"
@@ -1051,60 +1153,60 @@ const CartCheckoutPage = () => {
               <div className="border-t border-[#E8E0D4] pt-4 flex flex-col gap-2 font-body text-[13.5px]">
                 {mrpSavings > 0 && <div className="flex justify-between text-[#625B54]">
                     <span>Total MRP</span>
-                    <span className="font-mono line-through tabular-nums">{formatINR(mrpTotal)}</span>
+                    <span className="font-body line-through tabular-nums">{formatINR(mrpTotal)}</span>
                   </div>}
                 <div className="flex justify-between">
                   <span className="text-[#625B54]">Subtotal ({items.reduce((s, x) => s + x.item.quantity, 0)} items)</span>
-                  <span className="font-mono tabular-nums">{formatINR(subtotal)}</span>
+                  <span className="font-body font-medium tabular-nums">{formatINR(subtotal)}</span>
                 </div>
                 {mrpSavings > 0 && <div className="flex justify-between text-[#5A8759] text-[12.5px]">
                     <span>Savings on MRP</span>
-                    <span className="font-mono tabular-nums">-{formatINR(mrpSavings)}</span>
+                    <span className="font-body font-medium tabular-nums">-{formatINR(mrpSavings)}</span>
                   </div>}
                 {couponDiscount > 0 && <div className="flex justify-between text-[#5A8759]">
                     <span>Promo ({activeCoupon?.code})</span>
-                    <span className="font-mono tabular-nums">-{formatINR(couponDiscount)}</span>
+                    <span className="font-body font-medium tabular-nums">-{formatINR(couponDiscount)}</span>
                   </div>}
                 {googleFirstDiscount > 0 && <div className="flex justify-between text-success">
                     <span>Google First Sign-in (5%)</span>
-                    <span className="font-mono tabular-nums">-{formatINR(googleFirstDiscount)}</span>
+                    <span className="font-body font-medium tabular-nums">-{formatINR(googleFirstDiscount)}</span>
                   </div>}
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex flex-col gap-1">
                     <span className="text-light-on-surface-variant flex items-center gap-2 flex-wrap">
-                      <span>Delivery ({pincode || "India"})</span>
+                      <span>Delivery ({pincode || (isIndiaDelivery ? "Enter PIN" : deliveryCountry)})</span>
                       {!pinLoading && pinResult.serviceable && pinResult.courierName && <CourierLogo carrier={detectCourierKey(pinResult.courierName) || "shiprocket"} compact />}
                     </span>
-                    {!pinLoading && shippingFee > 0 && pinResult.originalFare && pinResult.roundedFare && pinResult.originalFare !== pinResult.roundedFare && <span className="font-mono text-[11px] text-light-on-surface-variant">
+                    {!pinLoading && shippingFee > 0 && pinResult.originalFare && pinResult.roundedFare && pinResult.originalFare !== pinResult.roundedFare && <span className="font-body text-[11px] text-light-on-surface-variant">
                           Carrier fare {formatINR(pinResult.originalFare)} rounded up to nearest ₹10
                         </span>}
                   </div>
-                  <span className={`font-mono tabular-nums ${pinLoading ? "text-[#625B54]" : !pinResult.serviceable ? "text-error" : shippingFee === 0 ? "text-success" : ""}`}>
-                    {pinLoading ? "Checking..." : !pinResult.serviceable ? "Unavailable" : shippingFee === 0 ? "Free (निःशुल्क)" : formatINR(shippingFee)}
+                  <span className={`font-body font-medium tabular-nums ${pinLoading || pinResult.pending ? "text-[#625B54]" : !pinResult.serviceable ? "text-error" : shippingFee === 0 ? "text-success" : ""}`}>
+                    {pinLoading ? "Checking..." : pinResult.pending ? "Enter PIN" : !pinResult.serviceable ? "Unavailable" : shippingFee === 0 ? "Free (निःशुल्क)" : formatINR(shippingFee)}
                   </span>
                 </div>
                 {codFee > 0 && <div className="flex justify-between">
                     <span className="text-light-on-surface-variant">COD Handling Charge</span>
-                    <span className="font-mono tabular-nums">{formatINR(codFee)}</span>
+                    <span className="font-body font-medium tabular-nums">{formatINR(codFee)}</span>
                   </div>}
 
                 <div className="glass-subtle rounded-xl p-3 mt-1 text-body-md flex flex-col gap-1">
                   <div className="flex justify-between text-light-on-surface-variant">
                     <span>Taxable Value</span>
-                    <span className="font-mono tabular-nums">{formatINR(gst.baseValue)}</span>
+                    <span className="font-body tabular-nums">{formatINR(gst.baseValue)}</span>
                   </div>
                   {gst.isIntraState ? <div className="flex justify-between text-light-on-surface-variant">
                       <span>CGST (1.5%) + SGST (1.5%)</span>
-                      <span className="font-mono tabular-nums">{formatINR(gst.cgst)} + {formatINR(gst.sgst)}</span>
+                      <span className="font-body tabular-nums">{formatINR(gst.cgst)} + {formatINR(gst.sgst)}</span>
                     </div> : <div className="flex justify-between text-light-on-surface-variant">
-                      <span>IGST ({settings.defaultGstPercent}% · {stateCode})</span>
-                      <span className="font-mono tabular-nums">{formatINR(gst.igst)}</span>
+                      <span>IGST ({settings.defaultGstPercent}% · {isIndiaDelivery ? stateCode || "IN" : deliveryCountry})</span>
+                      <span className="font-body tabular-nums">{formatINR(gst.igst)}</span>
                     </div>}
                 </div>
 
                 <div className="flex justify-between border-t border-light-outline-variant/60 pt-3 mt-1 font-title text-title-lg">
                   <span>Final Payable</span>
-                  <span className="font-mono tabular-nums">{formatINR(totalPayable)}</span>
+                  <span className="font-body font-bold tabular-nums">{formatINR(totalPayable)}</span>
                 </div>
               </div>
 

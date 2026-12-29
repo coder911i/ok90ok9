@@ -50,20 +50,33 @@ const CIRCULAR_COLLECTIONS = [
 const CircularCollectionsRow = ({ products = [], categories = [], onSelectCategory }) => {
   const collectionItems = useMemo(() => {
     const visibleCats = (categories || []).filter((c) => c.visible !== false);
+    const seen = new Set();
     if (visibleCats.length > 0) {
-      return visibleCats.map((cat) => {
-        const matches = products.filter((p) => p.category === cat.id);
-        const realSrc = cat.imageUrl || matches.find((p) => p.imageUrl)?.imageUrl;
-        return {
-          label: cat.label,
-          imageKey: cat.imageKey || "pujaVastu",
-          category: cat.id,
-          realSrc,
-          count: matches.length
-        };
-      });
+      return visibleCats
+        .filter((cat) => {
+          const key = String(cat.id || cat.label || "").trim().toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((cat) => {
+          const matches = products.filter((p) => p.category === cat.id);
+          const realSrc = cat.imageUrl || matches.find((p) => p.imageUrl)?.imageUrl;
+          return {
+            label: cat.label,
+            imageKey: cat.imageKey || "pujaVastu",
+            category: cat.id,
+            realSrc,
+            count: matches.length
+          };
+        });
     }
-    return CIRCULAR_COLLECTIONS.map((col) => {
+    return CIRCULAR_COLLECTIONS.filter((col) => {
+      const key = String(col.category || col.label || "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map((col) => {
       const matches = products.filter((p) => p.category === col.category);
       const realSrc = matches.find((p) => p.imageUrl)?.imageUrl;
       return { ...col, realSrc, count: matches.length };
@@ -86,12 +99,12 @@ const CircularCollectionsRow = ({ products = [], categories = [], onSelectCatego
       </div>
 
       <div className="relative z-10 collections-marquee-viewport w-full overflow-hidden py-2">
-        <div className="collections-marquee-track items-start">
+        <div className="collections-marquee-track flex flex-nowrap w-max items-start">
           {[0, 1].map((dup) => (
             <div
               key={dup}
               aria-hidden={dup === 1 ? "true" : undefined}
-              className="flex items-start gap-6 sm:gap-9 pr-6 sm:pr-9 shrink-0"
+              className="flex flex-nowrap items-start gap-6 sm:gap-9 pr-6 sm:pr-9 shrink-0"
             >
               {collectionItems.map((col) => (
                 <button
@@ -135,7 +148,16 @@ const BestsellersShowcaseCarousel = ({
   onViewAll,
   onOpenProduct
 }) => {
-  if (products.length === 0) return null;
+  const uniqueProducts = useMemo(() => {
+    const seen = new Set();
+    return (products || []).filter((p) => {
+      if (!p?.id || seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
+  }, [products]);
+
+  if (uniqueProducts.length === 0) return null;
 
   return (
     <section
@@ -159,14 +181,14 @@ const BestsellersShowcaseCarousel = ({
       </div>
 
       <div className="bestseller-marquee-viewport w-full overflow-hidden py-1">
-        <div className="bestseller-marquee-track items-stretch">
+        <div className="bestseller-marquee-track flex flex-nowrap w-max items-stretch">
           {[0, 1].map((dup) => (
             <div
               key={dup}
               aria-hidden={dup === 1 ? "true" : undefined}
-              className="flex items-stretch gap-4 sm:gap-5 pr-4 sm:pr-5 shrink-0"
+              className="flex flex-nowrap items-stretch gap-4 sm:gap-5 pr-4 sm:pr-5 shrink-0"
             >
-              {products.map((prod) => {
+              {uniqueProducts.map((prod) => {
                 const discountPct = prod.mrp && prod.mrp > prod.price ? Math.round((prod.mrp - prod.price) / prod.mrp * 100) : 0;
                 const variantCount = prod.variants?.length ?? 0;
                 return (

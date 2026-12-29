@@ -260,7 +260,7 @@ const AstroDatePicker = ({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`${dark ? "glass-input-dark" : "glass-input"} px-3 py-2 font-body text-[13px] flex items-center justify-between gap-2 text-left cursor-pointer tabular-nums ${
+        className={`${dark ? "glass-input-dark" : "glass-input"} w-full max-w-full min-w-0 box-border px-3 py-2 font-body text-[13px] flex items-center justify-between gap-2 text-left cursor-pointer tabular-nums ${
           open ? "border-[#8B4726] ring-2 ring-[#8B4726]/15" : ""
         } ${errorText ? "border-error" : ""} ${className}`}
       >

@@ -8191,52 +8191,16 @@ const INITIAL_REFUNDS = [
   }
 ];
 const INITIAL_PROFILE = {
-  fullName: "Aarav Sharma",
-  phone: "+91 98100 44210",
-  email: "aarav.sharma@example.in",
+  fullName: "",
+  phone: "",
+  email: "",
   emailUpdates: true,
   isSignedIn: false,
   authProvider: "Guest",
   googleFirstDiscountEligible: true,
-  sessions: [
-    {
-      id: "sess-current",
-      device: "Chrome on Desktop · Storefront Session",
-      location: "New Delhi, IN",
-      lastActive: "Active now",
-      current: true
-    },
-    {
-      id: "sess-mobile",
-      device: "Mobile Safari · iOS",
-      location: "Gurugram, IN",
-      lastActive: "2 days ago",
-      current: false
-    }
-  ]
+  sessions: []
 };
-const INITIAL_ADDRESSES = [
-  {
-    id: "addr-1",
-    label: "Home (Default)",
-    street: "42 Shanti Niketan, Civil Lines",
-    city: "New Delhi",
-    state: "Delhi",
-    stateCode: "DL",
-    pincode: "110054",
-    isDefault: true
-  },
-  {
-    id: "addr-2",
-    label: "Muzaffarnagar Studio",
-    street: "Bachan Singh Colony, Lane No. 9",
-    city: "Muzaffarnagar",
-    state: "Uttar Pradesh",
-    stateCode: "UP",
-    pincode: "251001",
-    isDefault: false
-  }
-];
+const INITIAL_ADDRESSES = [];
 const INITIAL_CART = [
   {
     lineId: "prod-5mukhi::var-5m-8mm",
@@ -8431,6 +8395,7 @@ const INITIAL_SHIPPING_RULE = {
   northZoneRate: 79,
   restOfIndiaRate: 119,
   remoteZoneRate: 179,
+  internationalRate: 1490,
   codCharge: 60,
   codMaxOrderValue: 15e3
 };
@@ -9010,7 +8975,7 @@ const INITIAL_ARTICLES = [
 ];
 const INITIAL_SETTINGS = {
   businessLegalName: "AstroLogical Solutions",
-  gstin: "",
+  gstin: "09DABPS4125L1ZE",
   defaultGstPercent: 3,
   supportEmail: "support@astrologicalsolutions.in",
   supportPhone: "+91 98100 44210",

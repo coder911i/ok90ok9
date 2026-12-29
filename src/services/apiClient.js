@@ -36,12 +36,65 @@ const PIN_ZONE_MAP = {
   "78": { city: "Guwahati", state: "Assam", stateCode: "AS", days: 6, zone: "Remote" },
   "80": { city: "Patna", state: "Bihar", stateCode: "BR", days: 4, zone: "East" }
 };
-const BLOCKED_PIN_PREFIXES = ["00", "99"];
-function checkPinServiceability(pincode, orderValue, shippingRules) {
-  const clean = pincode.replace(/\D/g, "").slice(0, 6);
+const BLOCKED_PIN_PREFIXES = ["000"];
+function checkPinServiceability(pincode, orderValue, shippingRules, country = "India") {
+  const raw = String(pincode || "").trim();
+  const isIndia = !country || country.trim().toLowerCase() === "india";
+  if (!isIndia) {
+    const cleanIntl = raw.replace(/[^a-zA-Z0-9\s-]/g, "").trim().toUpperCase().slice(0, 12);
+    if (cleanIntl.length < 3) {
+      return {
+        pincode: cleanIntl,
+        country,
+        pending: cleanIntl.length === 0,
+        serviceable: false,
+        city: "",
+        state: "",
+        stateCode: "EX",
+        estimatedDays: 0,
+        estimatedDateLabel: "",
+        originalFare: 0,
+        roundedFare: 0,
+        shippingFee: 0,
+        roundingSource: "international_zone_rule",
+        codAvailable: false,
+        codFee: 0,
+        courierName: "DHL / Aramex Worldwide Express",
+        dispatchSla: `Enter your ${country} postal code to check international delivery.`,
+        message: cleanIntl.length === 0 ? `Enter your ${country} postal / ZIP code for worldwide dispatch rate.` : `Enter a valid ${country} postal / ZIP code (at least 3 characters).`
+      };
+    }
+    const intlRate = Number(shippingRules?.internationalRate ?? 1490);
+    const roundedFare = roundShippingFareUpTo10(intlRate);
+    const eta = new Date(Date.now() + 10 * 864e5);
+    const etaLabel = eta.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    return {
+      pincode: cleanIntl,
+      country,
+      pending: false,
+      serviceable: true,
+      city: "",
+      state: country,
+      stateCode: "EX",
+      estimatedDays: 10,
+      estimatedDateLabel: etaLabel,
+      originalFare: intlRate,
+      roundedFare,
+      shippingFee: roundedFare,
+      roundingSource: "international_zone_rule",
+      codAvailable: false,
+      codFee: 0,
+      courierName: "DHL / Aramex Worldwide Insured",
+      dispatchSla: "Insured worldwide express dispatch within 24–48 hrs",
+      message: `Worldwide insured shipping available to ${country} (${cleanIntl}) · ₹${roundedFare} · Est. by ${etaLabel} (Prepaid)`
+    };
+  }
+  const clean = raw.replace(/\D/g, "").slice(0, 6);
   if (clean.length !== 6) {
     return {
       pincode: clean,
+      country: "India",
+      pending: clean.length === 0,
       serviceable: false,
       city: "",
       state: "",
@@ -55,14 +108,15 @@ function checkPinServiceability(pincode, orderValue, shippingRules) {
       codAvailable: false,
       codFee: 0,
       courierName: "Shiprocket Priority",
-      dispatchSla: "Enter a valid 6-digit Indian PIN code",
-      message: "Please enter a valid 6-digit Indian PIN code to check delivery & COD."
+      dispatchSla: "Enter any 6-digit Indian PIN code or switch Country for worldwide shipping",
+      message: clean.length === 0 ? "Enter your 6-digit delivery PIN code (or choose Worldwide Country) to check delivery." : "Please enter all 6 digits of your Indian delivery PIN code."
     };
   }
-  const prefix = clean.slice(0, 2);
-  if (BLOCKED_PIN_PREFIXES.includes(prefix) || clean.startsWith("0")) {
+  if (BLOCKED_PIN_PREFIXES.some((p) => clean.startsWith(p)) || clean.startsWith("0")) {
     return {
       pincode: clean,
+      country: "India",
+      pending: false,
       serviceable: false,
       city: "",
       state: "",
@@ -77,13 +131,14 @@ function checkPinServiceability(pincode, orderValue, shippingRules) {
       codFee: 0,
       courierName: "Shiprocket",
       dispatchSla: "Unavailable",
-      message: `PIN ${clean} is currently non-serviceable for insured vault delivery. Please contact WhatsApp support for custom dispatch.`
+      message: `PIN ${clean} is not a valid Indian PIN code (Indian PINs begin with 1–9).`
     };
   }
+  const prefix = clean.slice(0, 2);
   const zoneInfo = PIN_ZONE_MAP[prefix] ?? {
-    city: `PIN ${clean} Region`,
-    state: Number(clean[0]) <= 3 ? "North India" : Number(clean[0]) <= 6 ? "West / South India" : "East India",
-    stateCode: "IN",
+    city: "",
+    state: Number(clean[0]) <= 3 ? "North India" : Number(clean[0]) <= 6 ? "West / South India" : "East & North-East India",
+    stateCode: Number(clean[0]) === 2 ? "UP" : "IN",
     days: Number(clean[0]) >= 7 ? 5 : 4,
     zone: Number(clean[0]) >= 7 ? "East" : "West"
   };
@@ -94,8 +149,11 @@ function checkPinServiceability(pincode, orderValue, shippingRules) {
   const roundedFare = roundShippingFareUpTo10(originalFare);
   const shippingFee = qualifiesFree ? 0 : roundedFare;
   const codAvailable = (orderValue === 0 || orderValue <= shippingRules.codMaxOrderValue) && zoneInfo.zone !== "Remote";
+  const locationLabel = [zoneInfo.city, zoneInfo.state].filter(Boolean).join(", ");
   return {
     pincode: clean,
+    country: "India",
+    pending: false,
     serviceable: true,
     city: zoneInfo.city,
     state: zoneInfo.state,
@@ -109,8 +167,8 @@ function checkPinServiceability(pincode, orderValue, shippingRules) {
     codAvailable,
     codFee: codAvailable ? shippingRules.codCharge : 0,
     courierName: orderValue >= 1e4 ? "BlueDart Air (Shiprocket Insured)" : "Delhivery Express (Shiprocket)",
-    dispatchSla: "Dispatched from Muzaffarnagar HQ within 24–48 hrs after quality check",
-    message: qualifiesFree ? `Free insured shipping unlocked to ${zoneInfo.city}, ${zoneInfo.state}. Est. delivery by ${etaLabel}.` : `Serviceable to ${zoneInfo.city}, ${zoneInfo.state} · Shipping ₹${roundedFare} · Est. delivery by ${etaLabel}`
+    dispatchSla: "Insured pan-India dispatch within 24–48 hrs after quality check",
+    message: qualifiesFree ? `Free insured shipping unlocked to ${locationLabel || `PIN ${clean}`}. Est. delivery by ${etaLabel}.` : `Serviceable to ${locationLabel || `PIN ${clean}`} · Shipping ₹${roundedFare} · Est. delivery by ${etaLabel}`
   };
 }
 function calculateGstBreakdown(taxableAmount, customerStateCode, taxPercent = 3) {
@@ -200,6 +258,7 @@ const apiClient = {
   ),
   getMe: () => requestApi("/auth/me"),
   logout: () => requestApi("/auth/logout", { method: "POST" }),
+  logoutAll: () => requestApi("/auth/logout-all", { method: "POST" }),
   // Admin Login / Bootstrap / 2FA
   getAdminAuthStatus: () => requestApi("/auth/admin/status"),
   bootstrapAdmin: (payload) => requestApi("/auth/admin/bootstrap", {
@@ -243,8 +302,8 @@ const apiClient = {
   savePromotionalPopup: (cfg) => requestApi("/promotional-popup", { method: "PUT", body: JSON.stringify(cfg) }),
   // Settings & PIN Serviceability
   saveSettings: (payload) => requestApi("/settings", { method: "PUT", body: JSON.stringify(payload) }),
-  checkPincode: (pin, orderValue = 0, cod = false) => requestApi(
-    `/settings/pincode/${encodeURIComponent(pin)}?orderValue=${encodeURIComponent(String(orderValue))}&cod=${cod ? "1" : "0"}`
+  checkPincode: (pin, orderValue = 0, cod = false, country = "India") => requestApi(
+    `/settings/pincode/${encodeURIComponent(pin)}?orderValue=${encodeURIComponent(String(orderValue))}&cod=${cod ? "1" : "0"}&country=${encodeURIComponent(country || "India")}`
   ),
   // Orders, Checkout, GST Invoice PDF, PayU & Shiprocket
   fetchOrders: () => requestApi("/orders"),
@@ -310,9 +369,9 @@ const apiClient = {
       return { ok: false, message: err instanceof Error ? err.message : "PDF download failed." };
     }
   },
-  processRefund: (orderId, amount, type) => requestApi("/payments/refund", {
+  processRefund: (orderId, amount, type, idempotencyKey) => requestApi("/payments/refund", {
     method: "POST",
-    body: JSON.stringify({ orderId, amount, type })
+    body: JSON.stringify({ orderId, amount, type, ...(idempotencyKey ? { idempotencyKey } : {}) })
   }),
   // Reviews, Consultations, PoD & Support
   submitReview: (rev) => requestApi("/reviews", { method: "POST", body: JSON.stringify(rev) }),

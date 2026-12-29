@@ -459,7 +459,7 @@ class StoreDatabase {
     return { restored: true, targetDbPath: this.dbPath, validation, tursoReSynced, tursoWarning };
   }
   sanitizeLegacyCopy() {
-    const cleanText = (input) => input.replace(/\s*\(ASTROVIDYA(?:\s+Enterprises)?\)/gi, "").replace(/\bASTROVIDYA\b\s*[—·|-]?\s*/gi, "").replace(/ISO\s*9001\s*Lab\s*Certified\s*[·|•-]?\s*/gi, "").replace(/ISO\s*9001\s*Certified\s*/gi, "").replace(/ISO\s*9001\s*lab\s*card/gi, "verification card").replace(/ISO\s*9001\s*lab\s*certificates?/gi, "product verification details").replace(/ISO\s*9001\s*/gi, "").replace(/Complimentary\s+Prana\s+Pratishtha\s+consecration/gi, "Free traditional blessing & consecration (optional)").replace(/complimentary\s+traditional\s+Prana\s+Pratishtha\s+consecration/gi, "free optional traditional blessing").replace(/Complimentary\s+/gi, "Free ").replace(/\s{2,}/g, " ").replace(/^[·|—\s-]+/, "").trim();
+    const cleanText = (input) => input.replace(/\s*\(ASTROVIDYA(?:\s+Enterprises)?\)/gi, "").replace(/\bASTROVIDYA\b\s*[—·|-]?\s*/gi, "").replace(/ASTRO-LOGICAL SOLUTIONS™?\s+is\s+a\s+Government\s+of\s+India,\s*MSME\s+and\s+ISO\s*9001(?::2015)?\s+registered\s+organization\.?/gi, "AstroLogical Solutions™ offers Vaidik Vidhya™ consultations in Astrology, Vastu & Numerology.").replace(/\bGovernment\s+of\s+India,?\s*/gi, "").replace(/\bMSME\s+(?:and|&)?\s*/gi, "").replace(/\bUdyam\s+[\w-]+/gi, "").replace(/ISO\s*9001(?::2015)?\s*Lab\s*Certified\s*[·|•-]?\s*/gi, "").replace(/ISO\s*9001(?::2015)?\s*Certified\s*/gi, "").replace(/ISO\s*9001(?::2015)?\s*registered\s*/gi, "").replace(/ISO\s*9001\s*lab\s*card/gi, "verification card").replace(/ISO\s*9001\s*lab\s*certificates?/gi, "product verification details").replace(/ISO\s*9001(?::2015)?\s*/gi, "").replace(/Complimentary\s+Prana\s+Pratishtha\s+consecration/gi, "Free traditional blessing & consecration (optional)").replace(/complimentary\s+traditional\s+Prana\s+Pratishtha\s+consecration/gi, "free optional traditional blessing").replace(/Complimentary\s+/gi, "Free ").replace(/\s{2,}/g, " ").replace(/^[·|—\s-]+/, "").trim();
     const sanitizeValue = (val) => {
       if (typeof val === "string") return cleanText(val);
       if (Array.isArray(val)) return val.map(sanitizeValue);
@@ -472,12 +472,12 @@ class StoreDatabase {
       }
       return val;
     };
-    const keysToClean = ["hero", "announcements", "banners", "faqs", "studio_settings", "consultants", "seo_configs"];
+    const keysToClean = ["hero", "announcements", "banners", "faqs", "studio_settings", "consultants", "seo_configs", "mysql_consultation_catalog"];
     for (const key of keysToClean) {
       const current = this.getKv(key, null);
       if (!current) continue;
       const rawBefore = JSON.stringify(current);
-      if (key !== "hero" && key !== "announcements" && !/astrovidya|iso\s*9001|complimentary\s+prana|lab\s*certified/i.test(rawBefore)) {
+      if (key !== "hero" && key !== "announcements" && !/astrovidya|iso\s*9001|msme|udyam|government\s+of\s+india|complimentary\s+prana|lab\s*certified/i.test(rawBefore)) {
         continue;
       }
       const cleaned = sanitizeValue(current);
@@ -663,7 +663,7 @@ class StoreDatabase {
         ...INITIAL_SETTINGS,
         businessLegalName: process.env.INVOICE_SELLER_LEGAL_NAME || INITIAL_SETTINGS.businessLegalName,
         dispatchAddress: process.env.INVOICE_SELLER_ADDRESS || INITIAL_SETTINGS.dispatchAddress,
-        gstin: process.env.INVOICE_SELLER_GSTIN || ""
+        gstin: process.env.INVOICE_SELLER_GSTIN || INITIAL_SETTINGS.gstin
       });
       this.setKv("promo_popup", INITIAL_PROMOTIONAL_POPUP);
       this.setKv("consultation_services", INITIAL_CONSULTATION_SERVICES);
@@ -963,6 +963,7 @@ class StoreDatabase {
       const isFirstOrder = !existingOrders.some(
         (o) => o.status !== "Cancelled" && (o.customerPhone === params.customerPhone || o.customerEmail.toLowerCase() === params.customerEmail.toLowerCase())
       );
+      const deliveryCountry = String(params.address.country || "India").trim() || "India";
       const pricing = computeOrderPricing({
         items: authoritativeItems,
         products,
@@ -974,7 +975,8 @@ class StoreDatabase {
         paymentMethod: params.paymentMethod,
         rules,
         settings,
-        stateCode: params.address.stateCode || "09"
+        stateCode: params.address.stateCode || "09",
+        country: deliveryCountry
       });
       const firstProd = products.find((p) => p.id === authoritativeItems[0]?.productId) ?? products[0];
       const orderId = `#ALS-${Math.floor(1e3 + Math.random() * 8999)}-${Date.now().toString().slice(-3)}`;
@@ -983,6 +985,8 @@ class StoreDatabase {
       const placedDate = (/* @__PURE__ */ new Date()).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
       const isProd = process.env.NODE_ENV === "production";
       const paymentStatus = params.simulatePaymentFailure ? "Failed" : params.paymentMethod === "COD" ? "Pending COD" : isProd ? "Pending Payment" : "Paid";
+      const isIntlOrder = deliveryCountry.toLowerCase() !== "india";
+      const destStateOrCountry = isIntlOrder ? deliveryCountry : params.address.state;
       const order = {
         id: orderId,
         idempotencyKey: params.idempotencyKey,
@@ -992,10 +996,11 @@ class StoreDatabase {
         customerName: params.customerName,
         customerPhone: params.customerPhone,
         customerEmail: params.customerEmail,
-        destination: `${params.address.city}, ${params.address.state}`,
+        country: deliveryCountry,
+        destination: `${params.address.city}, ${destStateOrCountry}`,
         pincode: params.address.pincode,
-        shippingAddressText: `${params.address.street}, ${params.address.city}, ${params.address.state} ${params.address.pincode}`,
-        billingAddressText: `${params.address.street}, ${params.address.city}, ${params.address.state} ${params.address.pincode}`,
+        shippingAddressText: `${params.address.street}, ${params.address.city}, ${destStateOrCountry} ${params.address.pincode}`,
+        billingAddressText: `${params.address.street}, ${params.address.city}, ${destStateOrCountry} ${params.address.pincode}`,
         productId: firstProd?.id ?? "",
         productName: authoritativeItems.length > 1 ? `${firstProd?.name ?? "Custom Artifact"} + ${authoritativeItems.length - 1} more` : firstProd?.name ?? authoritativeItems[0]?.variantLabel ?? "Studio Order",
         subtitle: authoritativeItems.map((i) => `${i.variantLabel} (x${i.quantity})`).join(", "),
@@ -1113,7 +1118,7 @@ class StoreDatabase {
     const order = this.getOrderById(orderId);
     if (!order) return null;
     if (order.status === "Cancelled") return order;
-    const wasDeducted = order.paymentStatus !== "Failed";
+    const wasDeducted = order.paymentStatus !== "Failed" && !order.stockRestored;
     this.db.exec("BEGIN IMMEDIATE");
     try {
       if (wasDeducted) {
@@ -1142,19 +1147,71 @@ class StoreDatabase {
           });
         }
       }
+      const cancelAdminStatus = order.paymentStatus === "Paid" || order.paymentStatus === "Partially Refunded"
+        ? "Cancelled · Refund Pending"
+        : order.paymentMethod === "COD"
+          ? "Cancelled · COD"
+          : "Cancelled · No Payment";
       const updated = {
         ...order,
         status: "Cancelled",
+        stockRestored: order.stockRestored || wasDeducted,
         returnRequest: {
           type: "Cancellation",
           reason,
           requestedAt: (/* @__PURE__ */ new Date()).toLocaleDateString("en-IN"),
-          adminStatus: "Approved · Refunded"
+          adminStatus: cancelAdminStatus
         },
-        timeline: [...order.timeline, { stage: "Cancelled", time: "Stock Restored", done: true }]
+        timeline: [...order.timeline, { stage: "Cancelled", time: wasDeducted ? "Stock Restored" : "Cancelled", done: true }]
       };
       this.saveOrder(updated);
-      this.addAuditLog(`Cancelled ${orderId} and restored SKU variant stock`, "Orders");
+      this.addAuditLog(`Cancelled ${orderId}${wasDeducted ? " and restored SKU variant stock" : ""}`, "Orders");
+      this.db.exec("COMMIT");
+      return updated;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+  restoreOrderStockTransactional(orderId, reason = "Return Received") {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const order = this.getOrderById(orderId);
+      if (!order) {
+        this.db.exec("COMMIT");
+        return null;
+      }
+      if (order.stockRestored || order.paymentStatus === "Failed") {
+        this.db.exec("COMMIT");
+        return order;
+      }
+      for (const item of order.items) {
+        const prod = this.getProductById(item.productId);
+        if (!prod) continue;
+        const prevStock = prod.stock;
+        const updatedVariants = prod.variants.map((v) => {
+          if (v.sku === item.sku) {
+            const restored = v.stock + item.quantity;
+            return { ...v, stock: restored, available: restored > 0 };
+          }
+          return v;
+        });
+        const nextStock = updatedVariants.length > 0 ? updatedVariants.reduce((s, v) => s + v.stock, 0) : prevStock + item.quantity;
+        this.upsertProduct({ ...prod, stock: nextStock, variants: updatedVariants });
+        this.recordInventoryLedger({
+          productId: prod.id,
+          sku: item.sku,
+          productName: prod.name,
+          delta: item.quantity,
+          previousStock: prevStock,
+          newStock: nextStock,
+          reason: `Return ${order.id}: ${reason}`,
+          actor: "Return Received"
+        });
+      }
+      const updated = { ...order, stockRestored: true };
+      this.saveOrder(updated);
+      this.addAuditLog(`Restored stock once for returned order ${orderId}`, "Orders");
       this.db.exec("COMMIT");
       return updated;
     } catch (err) {
@@ -1312,6 +1369,7 @@ class StoreDatabase {
         paymentStatus: paid ? "Paid" : "Failed",
         status: paid ? "Order Confirmed" : order.status,
         transactionId: gatewayRef || order.transactionId,
+        ...(source === "PayU" && gatewayRef ? { payuMihpayid: String(gatewayRef) } : {}),
         awb: paid ? order.awb === "Payment Hold" ? "Awaiting Pickup Assignment" : order.awb : "Payment Hold",
         timeline: order.timeline.map(
           (t) => t.stage === "Order Confirmed" ? {

@@ -14,8 +14,11 @@ import {
   extractBearerToken,
   getJwtSigningSecret,
   hashPassword,
+  isTokenRevoked,
   requireAdminOwner,
+  requireAuth,
   requireStaff,
+  revokeSubjectTokens,
   signToken,
   verifyPassword,
   verifyToken
@@ -51,6 +54,7 @@ function sanitizeGa4IdServer(raw) {
 }
 function createApiV1Router(store) {
   const router = Router();
+  const authGuard = requireAuth(store);
   const staffGuard = requireStaff(store);
   const ownerGuard = requireAdminOwner(store);
   const authRateLimit = createRateLimiter({ windowMs: 15 * 6e4, max: 30, keyPrefix: "auth" });
@@ -94,9 +98,9 @@ function createApiV1Router(store) {
       process.env.PAYU_MODE !== "mock" && isRealEnvValue(process.env.PAYU_MERCHANT_KEY) && isRealEnvValue(process.env.PAYU_MERCHANT_SALT)
     ),
     shiprocketConfigured: hasShiprocketCredentials(),
-    smsConfigured: Boolean(process.env.SMS_DRIVER === "msg91" && isRealEnvValue(process.env.MSG91_AUTH_KEY)),
+    smsConfigured: false,
     whatsappConfigured: Boolean(
-      process.env.MESSAGING_DRIVER === "whatsapp_cloud" && isRealEnvValue(process.env.WHATSAPP_PHONE_NUMBER_ID) && isRealEnvValue(process.env.WHATSAPP_ACCESS_TOKEN)
+      isRealEnvValue(process.env.WHATSAPP_PHONE_NUMBER_ID) && isRealEnvValue(process.env.WHATSAPP_ACCESS_TOKEN) && process.env.MESSAGING_DRIVER !== "disabled"
     ),
     googleOAuthConfigured: Boolean(isRealEnvValue(process.env.GOOGLE_CLIENT_ID)),
     ga4Configured: Boolean(
@@ -111,7 +115,10 @@ function createApiV1Router(store) {
   });
   const getDecodedAuth = (req) => {
     const token = extractBearerToken(req);
-    return token ? verifyToken(token, getJwtSigningSecret(store)) : null;
+    if (!token) return null;
+    const decoded = verifyToken(token, getJwtSigningSecret(store));
+    if (!decoded || isTokenRevoked(store, decoded)) return null;
+    return decoded;
   };
   const isStaffAuth = (req) => {
     const decoded = getDecodedAuth(req);
@@ -180,15 +187,16 @@ function createApiV1Router(store) {
   });
   router.get("/bootstrap", (req, res) => {
     const decoded = getDecodedAuth(req);
+    const isOwner = Boolean(decoded && decoded.role === "ADMIN");
     const staff = Boolean(decoded && (decoded.role === "ADMIN" || decoded.role === "SUPPORT"));
     const full = store.getFullSnapshot();
     const publicProducts = store.getPublicProducts();
     const safeOrders = staff ? full.orders : decoded ? full.orders.filter(
       (o) => decoded.email && o.customerEmail.toLowerCase() === decoded.email.toLowerCase() || decoded.phone && o.customerPhone.replace(/\D/g, "") === decoded.phone.replace(/\D/g, "")
     ) : [];
-    const safeReviews = staff ? full.reviews : full.reviews.filter((r) => r.status === "Approved" && !store.isLegacyDemoReview(r));
-    const safeArticles = staff ? full.articles : full.articles.filter((a) => a.status === "Live" && !store.isLegacyDemoArticle(a));
-    const publicCoupons = staff ? full.coupons : full.coupons.filter((c) => c.active);
+    const safeReviews = isOwner ? full.reviews : full.reviews.filter((r) => r.status === "Approved" && !store.isLegacyDemoReview(r));
+    const safeArticles = isOwner ? full.articles : full.articles.filter((a) => a.status === "Live" && !store.isLegacyDemoArticle(a));
+    const publicCoupons = isOwner ? full.coupons : full.coupons.filter((c) => c.active);
     const nowDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const popupVisible = full.promoPopup.enabled && (!full.promoPopup.startsAt || nowDate >= full.promoPopup.startsAt) && (!full.promoPopup.endsAt || nowDate <= full.promoPopup.endsAt);
     const safeSettings = {
@@ -202,26 +210,26 @@ function createApiV1Router(store) {
       success: true,
       data: {
         ...full,
-        products: staff ? full.products : publicProducts,
+        products: isOwner ? full.products : publicProducts,
         coupons: publicCoupons,
         orders: safeOrders,
-        paymentLog: staff ? full.paymentLog : [],
-        refunds: staff ? full.refunds : [],
-        customers: staff ? full.customers : [],
+        paymentLog: isOwner ? full.paymentLog : [],
+        refunds: isOwner ? full.refunds : [],
+        customers: isOwner ? full.customers : [],
         reviews: safeReviews,
         consultations: staff ? full.consultations : decoded?.email ? full.consultations.filter((c) => c.customerEmail?.toLowerCase() === decoded.email?.toLowerCase()) : [],
-        podRequests: staff ? full.podRequests : [],
+        podRequests: isOwner ? full.podRequests : [],
         tickets: staff ? full.tickets : decoded?.email ? full.tickets.filter((t) => t.email?.toLowerCase() === decoded.email?.toLowerCase()) : [],
         contacts: staff ? full.contacts : [],
-        newsletter: staff ? full.newsletter : [],
+        newsletter: isOwner ? full.newsletter : [],
         articles: safeArticles,
-        auditLog: staff ? full.auditLog : [],
-        inventoryLedger: staff ? full.inventoryLedger : [],
-        inHouseSales: staff ? full.inHouseSales ?? [] : [],
-        salesPartners: staff ? full.salesPartners ?? [] : [],
-        outsourcedSales: staff ? full.outsourcedSales ?? [] : [],
-        partnerPayouts: staff ? full.partnerPayouts ?? [] : [],
-        promoPopup: staff || popupVisible ? full.promoPopup : { ...full.promoPopup, enabled: false },
+        auditLog: isOwner ? full.auditLog : [],
+        inventoryLedger: isOwner ? full.inventoryLedger : [],
+        inHouseSales: isOwner ? full.inHouseSales ?? [] : [],
+        salesPartners: isOwner ? full.salesPartners ?? [] : [],
+        outsourcedSales: isOwner ? full.outsourcedSales ?? [] : [],
+        partnerPayouts: isOwner ? full.partnerPayouts ?? [] : [],
+        promoPopup: isOwner || popupVisible ? full.promoPopup : { ...full.promoPopup, enabled: false },
         settings: safeSettings,
         integrations: integrationsStatus(),
         hostingerBackend: getHostingerSyncState(),
@@ -229,7 +237,7 @@ function createApiV1Router(store) {
       }
     });
   });
-  router.post("/admin/hostinger-sync", staffGuard, async (_req, res) => {
+  router.post("/admin/hostinger-sync", ownerGuard, async (_req, res) => {
     const state = await syncFromHostinger(store);
     store.addAuditLog(`Synced ${state.syncedProducts} products & ${state.syncedBlogs} blogs from Hostinger backend`, "Hostinger Sync");
     res.json({ success: state.reachable, data: state });
@@ -247,8 +255,7 @@ function createApiV1Router(store) {
     });
   });
   router.get("/auth/me", (req, res) => {
-    const token = extractBearerToken(req);
-    const decoded = token ? verifyToken(token, getJwtSigningSecret(store)) : null;
+    const decoded = getDecodedAuth(req);
     if (!decoded) {
       res.status(401).json({ success: false, message: "Not authenticated" });
       return;
@@ -259,6 +266,13 @@ function createApiV1Router(store) {
     const isHttps = req.secure || String(req.headers["x-forwarded-proto"] || "").includes("https");
     res.clearCookie("als_token", { path: "/", sameSite: isHttps ? "none" : "lax", secure: isHttps });
     res.json({ success: true });
+  });
+  router.post("/auth/logout-all", authGuard, (req, res) => {
+    revokeSubjectTokens(store, req.auth);
+    const isHttps = req.secure || String(req.headers["x-forwarded-proto"] || "").includes("https");
+    res.clearCookie("als_token", { path: "/", sameSite: isHttps ? "none" : "lax", secure: isHttps });
+    store.addAuditLog(`Revoked all active sessions for ${req.auth?.email || req.auth?.phone || req.auth?.sub}`, "Security");
+    res.json({ success: true, message: "All active sessions have been revoked." });
   });
   router.post("/auth/login", authRateLimit, async (req, res) => {
     const { email, password } = req.body;
@@ -361,9 +375,35 @@ function createApiV1Router(store) {
     if (isEmailTarget && isSmtpConfigured()) {
       const sent = await sendOtpEmail(target, otp, "Account Login");
       if (sent.ok) delivery = "smtp";
-    } else if (!isEmailTarget && process.env.MESSAGING_DRIVER === "whatsapp_cloud" && isRealEnvValue(process.env.WHATSAPP_PHONE_NUMBER_ID) && isRealEnvValue(process.env.WHATSAPP_ACCESS_TOKEN) && isRealEnvValue(process.env.WHATSAPP_OTP_TEMPLATE_NAME) && phone) {
+    } else if (!isEmailTarget && isRealEnvValue(process.env.WHATSAPP_PHONE_NUMBER_ID) && isRealEnvValue(process.env.WHATSAPP_ACCESS_TOKEN) && process.env.MESSAGING_DRIVER !== "disabled" && phone) {
       try {
         const cleanPhone = phone.replace(/\D/g, "");
+        const toWa = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+        const tplName = isRealEnvValue(process.env.WHATSAPP_OTP_TEMPLATE_NAME) ? process.env.WHATSAPP_OTP_TEMPLATE_NAME.trim() : "";
+        const waBody = tplName ? {
+          messaging_product: "whatsapp",
+          to: toWa,
+          type: "template",
+          template: {
+            name: tplName,
+            language: { code: process.env.WHATSAPP_OTP_TEMPLATE_LANG?.trim() || "en" },
+            components: [
+              {
+                type: "body",
+                parameters: [{ type: "text", text: otp }]
+              }
+            ]
+          }
+        } : {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toWa,
+          type: "text",
+          text: {
+            preview_url: false,
+            body: `Namaste! Your AstroLogical Solutions verification OTP is ${otp}. Valid for 10 minutes. Do not share it with anyone.`
+          }
+        };
         const waResp = await fetch(
           `https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_NUMBER_ID.trim()}/messages`,
           {
@@ -372,45 +412,11 @@ function createApiV1Router(store) {
               "Content-Type": "application/json",
               Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN.trim()}`
             },
-            body: JSON.stringify({
-              messaging_product: "whatsapp",
-              to: cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone,
-              type: "template",
-              template: {
-                name: process.env.WHATSAPP_OTP_TEMPLATE_NAME.trim(),
-                language: { code: "en" },
-                components: [
-                  {
-                    type: "body",
-                    parameters: [{ type: "text", text: otp }]
-                  }
-                ]
-              }
-            }),
+            body: JSON.stringify(waBody),
             signal: AbortSignal.timeout(5e3)
           }
         );
         if (waResp.ok) delivery = "whatsapp";
-      } catch {
-        delivery = "preview";
-      }
-    } else if (process.env.SMS_DRIVER === "msg91" && isRealEnvValue(process.env.MSG91_AUTH_KEY) && phone) {
-      try {
-        const cleanPhone = phone.replace(/\D/g, "");
-        const resp = await fetch("https://control.msg91.com/api/v5/otp", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            authkey: process.env.MSG91_AUTH_KEY.trim()
-          },
-          body: JSON.stringify({
-            template_id: isRealEnvValue(process.env.MSG91_TEMPLATE_ID) ? process.env.MSG91_TEMPLATE_ID.trim() : "",
-            mobile: cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone,
-            otp
-          }),
-          signal: AbortSignal.timeout(4e3)
-        });
-        if (resp.ok) delivery = "msg91";
       } catch {
         delivery = "preview";
       }
@@ -572,32 +578,43 @@ function createApiV1Router(store) {
   router.get("/auth/admin/status", (_req, res) => {
     const row = store.db.prepare("SELECT COUNT(*) as cnt FROM admin_accounts").get();
     const envPassConfigured = isRealEnvValue(process.env.ADMIN_PASSCODE);
+    const bootstrapSecretConfigured = isRealEnvValue(process.env.ADMIN_BOOTSTRAP_SECRET) && process.env.ADMIN_BOOTSTRAP_SECRET.trim().length >= 16;
     res.json({
       success: true,
       data: {
         bootstrapRequired: row.cnt === 0 && !envPassConfigured,
-        envPasscodeConfigured: envPassConfigured
+        envPasscodeConfigured: envPassConfigured,
+        setupSecretRequired: process.env.NODE_ENV === "production",
+        bootstrapSecretConfigured
       }
     });
   });
   router.post("/auth/admin/bootstrap", authRateLimit, (req, res) => {
-    const { email, passcode, role } = req.body;
+    const { email, passcode, role, setupSecret } = req.body || {};
     const existing = store.db.prepare("SELECT COUNT(*) as cnt FROM admin_accounts").get();
     if (existing.cnt > 0 || isRealEnvValue(process.env.ADMIN_PASSCODE)) {
       res.status(409).json({ success: false, message: "Admin access is already configured. Please sign in." });
       return;
     }
-    if (
-      process.env.NODE_ENV === "production" &&
-      !isRealEnvValue(process.env.ADMIN_PASSCODE) &&
-      process.env.ALLOW_OPEN_BOOTSTRAP !== "true"
-    ) {
-      res.status(403).json({
-        success: false,
-        message:
-          "Admin bootstrap is disabled in production because ADMIN_PASSCODE is not set. Set ADMIN_PASSCODE, or explicitly set ALLOW_OPEN_BOOTSTRAP=true for a controlled first-run bootstrap."
-      });
-      return;
+    if (process.env.NODE_ENV === "production") {
+      const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim() || "";
+      if (!isRealEnvValue(expectedSecret) || expectedSecret.length < 16) {
+        res.status(403).json({
+          success: false,
+          message: "Production admin bootstrap is disabled. Set ADMIN_PASSCODE or a one-time ADMIN_BOOTSTRAP_SECRET (16+ chars)."
+        });
+        return;
+      }
+      const providedSecret = String(setupSecret || req.headers["x-setup-secret"] || "").trim();
+      const expectedBuf = Buffer.from(expectedSecret, "utf8");
+      const providedBuf = Buffer.from(providedSecret, "utf8");
+      if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        res.status(403).json({
+          success: false,
+          message: "Invalid or missing bootstrap setup secret."
+        });
+        return;
+      }
     }
     const defaultAdminEmail = isRealEnvValue(process.env.ADMIN_EMAIL) ? process.env.ADMIN_EMAIL.trim() : "support@astrologicalsolutions.in";
     const cleanEmail = String(email || defaultAdminEmail).trim().toLowerCase();
@@ -618,7 +635,12 @@ function createApiV1Router(store) {
     setAuthCookie(req, res, token);
     res.status(201).json({
       success: true,
-      data: { token, role: mappedRole === "ADMIN" ? "Owner" : "Support Staff", email: cleanEmail }
+      data: {
+        token,
+        role: mappedRole === "ADMIN" ? "Owner" : "Support Staff",
+        email: cleanEmail,
+        twoFactorRecommended: true
+      }
     });
   });
   router.post("/auth/admin/login", authRateLimit, async (req, res) => {
@@ -739,7 +761,7 @@ function createApiV1Router(store) {
   router.get("/categories", (_req, res) => {
     res.json({ success: true, data: store.getKv("categories", []) });
   });
-  router.put("/categories", staffGuard, (req, res) => {
+  router.put("/categories", ownerGuard, (req, res) => {
     const categories = req.body;
     if (!Array.isArray(categories)) {
       res.status(400).json({ success: false, message: "Categories array required." });
@@ -786,7 +808,7 @@ function createApiV1Router(store) {
     }
     res.json({ success: true, data: prod });
   });
-  router.post("/products", staffGuard, (req, res) => {
+  router.post("/products", ownerGuard, (req, res) => {
     const payload = req.body;
     if (!payload?.name || !payload?.sku) {
       res.status(400).json({ success: false, message: "Product name and SKU are required." });
@@ -807,7 +829,7 @@ function createApiV1Router(store) {
     store.addAuditLog(`Created product ${saved.name} (${saved.sku})`, "Products");
     res.status(201).json({ success: true, data: saved });
   });
-  router.put("/products/:id", staffGuard, (req, res) => {
+  router.put("/products/:id", ownerGuard, (req, res) => {
     const existing = store.getProductById(req.params.id);
     const payload = req.body;
     const prevStock = existing?.stock ?? 0;
@@ -827,7 +849,7 @@ function createApiV1Router(store) {
     store.addAuditLog(`Updated product ${saved.name} (${saved.sku})`, "Products");
     res.json({ success: true, data: saved });
   });
-  router.delete("/products/:id", staffGuard, (req, res) => {
+  router.delete("/products/:id", ownerGuard, (req, res) => {
     const existing = store.getProductById(req.params.id);
     if (!existing) {
       res.status(404).json({ success: false, message: "Product not found." });
@@ -837,10 +859,10 @@ function createApiV1Router(store) {
     store.addAuditLog(`Deleted product ${existing.name} (${existing.sku})`, "Products");
     res.json({ success: true });
   });
-  router.get("/inventory-ledger", staffGuard, (_req, res) => {
+  router.get("/inventory-ledger", ownerGuard, (_req, res) => {
     res.json({ success: true, data: store.getInventoryLedger(120) });
   });
-  router.post("/media/upload", staffGuard, async (req, res, next) => {
+  router.post("/media/upload", ownerGuard, async (req, res, next) => {
     try {
       const { filename, dataUrl } = req.body;
     if (!dataUrl || typeof dataUrl !== "string") {
@@ -888,7 +910,7 @@ function createApiV1Router(store) {
       next(err);
     }
   });
-  router.put("/products/:id/3d/status", staffGuard, (req, res) => {
+  router.put("/products/:id/3d/status", ownerGuard, (req, res) => {
     const prod = store.getProductById(req.params.id);
     if (!prod) {
       res.status(404).json({ success: false, message: "Product not found." });
@@ -956,7 +978,7 @@ function createApiV1Router(store) {
     const result = evaluateCoupon(coupons, code, safeItems, products, effectiveSubtotal, isFirstOrder);
     res.json({ success: true, data: result });
   });
-  router.post("/coupons", staffGuard, (req, res) => {
+  router.post("/coupons", ownerGuard, (req, res) => {
     const coupon = req.body;
     if (!coupon?.code) {
       res.status(400).json({ success: false, message: "Coupon code is required." });
@@ -966,12 +988,12 @@ function createApiV1Router(store) {
     store.addAuditLog(`Saved coupon ${saved.code}`, "Coupons");
     res.status(201).json({ success: true, data: saved });
   });
-  router.put("/coupons/:code", staffGuard, (req, res) => {
+  router.put("/coupons/:code", ownerGuard, (req, res) => {
     const saved = store.upsertCoupon({ ...req.body, code: req.params.code });
     store.addAuditLog(`Updated coupon ${saved.code} (active: ${saved.active})`, "Coupons");
     res.json({ success: true, data: saved });
   });
-  router.delete("/coupons/:code", staffGuard, (req, res) => {
+  router.delete("/coupons/:code", ownerGuard, (req, res) => {
     store.deleteCoupon(req.params.code);
     store.addAuditLog(`Deleted coupon ${req.params.code}`, "Coupons");
     res.json({ success: true });
@@ -995,7 +1017,7 @@ function createApiV1Router(store) {
       data: isVisible ? popup : { ...popup, enabled: false }
     });
   });
-  router.put("/promotional-popup", staffGuard, (req, res) => {
+  router.put("/promotional-popup", ownerGuard, (req, res) => {
     const body = req.body;
     const saved = {
       ...INITIAL_PROMOTIONAL_POPUP,
@@ -1026,7 +1048,7 @@ function createApiV1Router(store) {
       }
     });
   });
-  router.put("/settings", staffGuard, (req, res) => {
+  router.put("/settings", ownerGuard, (req, res) => {
     const body = req.body;
     if (body.studioSettings && req.auth?.role !== "ADMIN") {
       res.status(403).json({ success: false, message: "Only Business Owner can modify GST & core studio settings." });
@@ -1068,7 +1090,8 @@ function createApiV1Router(store) {
     const rules = store.getKv("shipping_rules", INITIAL_SHIPPING_RULE);
     const orderValue = Number(req.query.orderValue || 0);
     const cod = req.query.cod === "true" || req.query.cod === "1";
-    const result = await lookupPinServiceabilityServer(req.params.pin, rules, orderValue, cod);
+    const country = typeof req.query.country === "string" ? req.query.country : "India";
+    const result = await lookupPinServiceabilityServer(req.params.pin, rules, orderValue, cod, country);
     if (result.apiError) {
       res.status(503).json({ success: false, message: result.message, data: result });
       return;
@@ -1098,15 +1121,30 @@ function createApiV1Router(store) {
         res.status(400).json({ success: false, message: "Complete contact, address, and cart items are required." });
         return;
       }
+      const authoritativeItems = rehydrateAuthoritativeCartItems(body.items, store.getProducts());
+      const authoritativeSubtotal = authoritativeItems.reduce(
+        (sum, item) => sum + (item.unitPrice + (item.customSizeCharge ?? 0)) * item.quantity,
+        0
+      );
       const rules = store.getKv("shipping_rules", INITIAL_SHIPPING_RULE);
       const pinCheck = await lookupPinServiceabilityServer(
         body.address.pincode,
         rules,
-        0,
-        body.paymentMethod === "COD"
+        authoritativeSubtotal,
+        body.paymentMethod === "COD",
+        body.address.country || "India"
       );
       if (!pinCheck.serviceable) {
         res.status(400).json({ success: false, message: pinCheck.message });
+        return;
+      }
+      if (body.paymentMethod === "COD" && !pinCheck.codAvailable) {
+        res.status(400).json({
+          success: false,
+          message: authoritativeSubtotal > rules.codMaxOrderValue
+            ? `Cash on Delivery is limited to orders up to ₹${Number(rules.codMaxOrderValue).toLocaleString("en-IN")}. Please choose an online payment method.`
+            : `Cash on Delivery is not available for PIN ${body.address.pincode}. Please choose an online payment method.`
+        });
         return;
       }
       const decoded = getDecodedAuth(req);
@@ -1195,12 +1233,15 @@ function createApiV1Router(store) {
     const nextTimeline = ord.timeline.map(
       (t, idx) => stageIdx >= 0 && idx <= stageIdx ? { ...t, done: true, time: t.done ? t.time : nowTime } : t
     );
+    const baseOrder = nextStatus === "Returned"
+      ? store.restoreOrderStockTransactional(ord.id, fulfillmentNotes || "Return Received") || ord
+      : ord;
     const updated = {
-      ...ord,
+      ...baseOrder,
       status: nextStatus,
-      courierName: courierName ?? ord.courierName,
-      awb: awb ?? ord.awb,
-      fulfillmentNotes: fulfillmentNotes ?? ord.fulfillmentNotes,
+      courierName: courierName ?? baseOrder.courierName,
+      awb: awb ?? baseOrder.awb,
+      fulfillmentNotes: fulfillmentNotes ?? baseOrder.fulfillmentNotes,
       timeline: nextTimeline
     };
     store.saveOrder(updated);
@@ -1333,43 +1374,171 @@ function createApiV1Router(store) {
     res.setHeader("Content-Disposition", `attachment; filename="Tax-Invoice-${safeFile}.pdf"`);
     res.send(pdfBuffer);
   });
-  router.post("/payments/refund", staffGuard, (req, res) => {
-    const { orderId, amount, type } = req.body;
-    const ord = store.getOrderById(orderId);
+  const callPayuRefund = async ({ key, salt, mihpayid, refundToken, amount }) => {
+    const endpoint = process.env.PAYU_MODE === "production"
+      ? "https://info.payu.in/merchant/postservice.php?form=2"
+      : "https://test.payu.in/merchant/postservice.php?form=2";
+    const command = "cancel_refund_transaction";
+    const var1 = String(mihpayid).trim();
+    const var2 = String(refundToken).trim();
+    const var3 = Number(amount).toFixed(2);
+    const hash = crypto.createHash("sha512").update(`${key}|${command}|${var1}|${salt}`).digest("hex");
+    const body = new URLSearchParams({ key, command, var1, var2, var3, hash });
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+      signal: AbortSignal.timeout(15e3)
+    });
+    const rawText = await response.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+    if (!response.ok || !parsed) {
+      return { ok: false, message: `PayU refund API returned HTTP ${response.status}.`, raw: parsed };
+    }
+    const ok = Number(parsed.status) === 1;
+    return {
+      ok,
+      requestId: parsed.request_id || "",
+      bankRefNum: parsed.bank_ref_num || "",
+      message: String(parsed.msg || (ok ? "Refund Request Queued" : "PayU refund rejected."))
+    };
+  };
+  router.post("/payments/refund", ownerGuard, async (req, res) => {
+    const { orderId, amount: rawAmount, type: requestedType, idempotencyKey: bodyIdemKey } = req.body || {};
+    const ord = store.getOrderById(String(orderId || ""));
     if (!ord) {
       res.status(404).json({ success: false, message: "Order not found." });
       return;
     }
-    const refundId = `REF-${Math.floor(1e3 + Math.random() * 8999)}`;
+    const amount = Math.round(Number(rawAmount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      res.status(400).json({ success: false, message: "Refund amount must be a positive number." });
+      return;
+    }
+    const idemKey = String(bodyIdemKey || req.headers["x-idempotency-key"] || "").trim();
+    const idemMap = store.getKv("refund_idempotency", {});
+    if (idemKey && idemMap[idemKey]) {
+      res.status(200).json({ success: true, duplicate: true, data: idemMap[idemKey] });
+      return;
+    }
+    const blockedPayStatuses = /* @__PURE__ */ new Set(["Failed", "Pending Payment", "Pending", "Pending COD"]);
+    if (ord.paymentMethod !== "COD" && blockedPayStatuses.has(ord.paymentStatus)) {
+      res.status(409).json({
+        success: false,
+        message: `Cannot issue a gateway refund while payment status is "${ord.paymentStatus}".`
+      });
+      return;
+    }
+    const recentDup = store.db.prepare(
+      "SELECT id, amount, status, created_at FROM refunds WHERE order_id = ? AND status NOT LIKE 'Failed%' ORDER BY created_at DESC LIMIT 1"
+    ).get(ord.id);
+    if (recentDup && Math.abs(Number(recentDup.amount) - amount) <= 0.01 && Date.now() - new Date(recentDup.created_at).getTime() < 6e4) {
+      res.status(409).json({
+        success: false,
+        message: `Duplicate refund request blocked. Refund ${recentDup.id} (${recentDup.status}) was already submitted less than 1 minute ago.`
+      });
+      return;
+    }
+    const refundedRow = store.db.prepare(
+      "SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE order_id = ? AND status NOT LIKE 'Failed%'"
+    ).get(ord.id);
+    const alreadyRefunded = Number(refundedRow?.total || 0);
+    const capturedAmount = Number(ord.amount || 0);
+    const remaining = Math.max(0, Math.round((capturedAmount - alreadyRefunded) * 100) / 100);
+    if (alreadyRefunded + amount > capturedAmount + 0.01) {
+      res.status(409).json({
+        success: false,
+        message: `Refund exceeds remaining refundable balance (₹${remaining.toFixed(2)} remaining out of ₹${capturedAmount.toFixed(2)}).`
+      });
+      return;
+    }
+    const type = alreadyRefunded + amount >= capturedAmount - 0.01 ? "Full" : requestedType === "Full" && alreadyRefunded === 0 && Math.abs(amount - capturedAmount) <= 0.01 ? "Full" : "Partial";
+    const refundId = `REF-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const nowLabel = (/* @__PURE__ */ new Date()).toLocaleString("en-IN");
+    if (ord.paymentMethod === "COD") {
+      const nextPayStatus = type === "Full" ? "Refund Pending" : "Partially Refund Pending";
+      const refundStatus = "Manual Refund Pending";
+      store.db.prepare(
+        "INSERT INTO refunds (id, order_id, item, amount, type, status, expected_timeline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(refundId, ord.id, ord.productName, amount, type, refundStatus, "Pending manual bank/UPI transfer", nowIso);
+      store.db.prepare(
+        "INSERT INTO payment_logs (id, order_id, gateway_ref, status, amount, method, customer_name, timestamp, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(`pay-${Date.now()}`, ord.id, refundId, "Refund Pending", amount, ord.paymentMethod, ord.customerName, nowLabel, nowIso);
+      store.saveOrder({ ...ord, paymentStatus: nextPayStatus });
+      const data = { refundId, status: refundStatus, paymentStatus: nextPayStatus, gatewayConfirmed: false };
+      if (idemKey) store.setKv("refund_idempotency", { ...idemMap, [idemKey]: data });
+      store.addAuditLog(`Recorded ${type} manual COD refund ${refundId} (₹${amount}) on ${ord.id}`, "Payments");
+      res.status(201).json({ success: true, data });
+      return;
+    }
+    const key = process.env.PAYU_MERCHANT_KEY?.trim() || "";
+    const salt = process.env.PAYU_MERCHANT_SALT?.trim() || "";
+    if (process.env.PAYU_MODE === "mock" || !isRealEnvValue(key) || !isRealEnvValue(salt)) {
+      res.status(503).json({
+        success: false,
+        status: "unconfigured",
+        message: "PayU refund API is not configured. Configure PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT before processing online refunds."
+      });
+      return;
+    }
+    if (!ord.payuMihpayid) {
+      res.status(409).json({
+        success: false,
+        message: "Order is missing the verified PayU transaction ID (mihpayid). Reconcile PayU callback before issuing a refund."
+      });
+      return;
+    }
+    let gatewayResult;
+    try {
+      gatewayResult = await callPayuRefund({
+        key,
+        salt,
+        mihpayid: ord.payuMihpayid,
+        refundToken: refundId,
+        amount
+      });
+    } catch (err) {
+      gatewayResult = { ok: false, message: err instanceof Error ? err.message : "PayU refund request failed." };
+    }
+    if (!gatewayResult.ok) {
+      const failStatus = `Failed: ${String(gatewayResult.message || "Gateway rejected").slice(0, 120)}`;
+      store.db.prepare(
+        "INSERT INTO refunds (id, order_id, item, amount, type, status, expected_timeline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(refundId, ord.id, ord.productName, amount, type, failStatus, "Retry after resolving gateway error", nowIso);
+      store.addAuditLog(`PayU refund ${refundId} failed for ${ord.id}: ${gatewayResult.message}`, "Payments");
+      res.status(502).json({
+        success: false,
+        message: `PayU refund failed: ${gatewayResult.message}`,
+        data: { refundId, status: failStatus, paymentStatus: ord.paymentStatus, gatewayConfirmed: false }
+      });
+      return;
+    }
+    const nextPayStatus = type === "Full" ? "Refund Pending" : "Partially Refund Pending";
+    const refundStatus = "Refund Pending";
     store.db.prepare(
       "INSERT INTO refunds (id, order_id, item, amount, type, status, expected_timeline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    ).run(
-      refundId,
-      ord.id,
-      ord.productName,
-      amount,
-      type,
-      "Processed to Source Account",
-      "3–5 Business Days",
-      (/* @__PURE__ */ new Date()).toISOString()
-    );
+    ).run(refundId, ord.id, ord.productName, amount, type, refundStatus, "Queued at PayU · 3–5 business days after settlement", nowIso);
     store.db.prepare(
       "INSERT INTO payment_logs (id, order_id, gateway_ref, status, amount, method, customer_name, timestamp, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).run(
-      `pay-${Date.now()}`,
-      ord.id,
-      refundId,
-      "Refunded",
-      amount,
-      ord.paymentMethod,
-      ord.customerName,
-      (/* @__PURE__ */ new Date()).toLocaleString("en-IN"),
-      (/* @__PURE__ */ new Date()).toISOString()
-    );
-    const nextPayStatus = type === "Full" ? "Refunded" : "Partially Refunded";
+    ).run(`pay-${Date.now()}`, ord.id, gatewayResult.requestId || refundId, "Refund Pending", amount, ord.paymentMethod, ord.customerName, nowLabel, nowIso);
     store.saveOrder({ ...ord, paymentStatus: nextPayStatus });
-    store.addAuditLog(`Processed ${type} refund ${refundId} (₹${amount}) on ${ord.id}`, "Payments");
-    res.status(201).json({ success: true, data: { refundId, paymentStatus: nextPayStatus } });
+    const data = {
+      refundId,
+      status: refundStatus,
+      paymentStatus: nextPayStatus,
+      payuRequestId: gatewayResult.requestId || undefined,
+      gatewayMessage: gatewayResult.message,
+      gatewayConfirmed: false
+    };
+    if (idemKey) store.setKv("refund_idempotency", { ...idemMap, [idemKey]: data });
+    store.addAuditLog(`Queued PayU ${type} refund ${refundId} (₹${amount}) on ${ord.id}`, "Payments");
+    res.status(201).json({ success: true, data });
   });
   router.post("/reviews", publicFormLimit, (req, res) => {
     const rev = req.body;
@@ -1433,7 +1602,7 @@ function createApiV1Router(store) {
     store.addAuditLog(`Review ${req.params.id} reported (${reason})`, "Reviews");
     res.json({ success: true, data: next });
   });
-  router.put("/reviews/:id", staffGuard, (req, res) => {
+  router.put("/reviews/:id", ownerGuard, (req, res) => {
     const row = store.db.prepare("SELECT data_json FROM reviews WHERE id = ?").get(req.params.id);
     if (!row?.data_json) {
       res.status(404).json({ success: false, message: "Review not found." });
@@ -1518,18 +1687,32 @@ function createApiV1Router(store) {
     const body = req.body || {};
     const customerAllowedStatuses = /* @__PURE__ */ new Set(["Rescheduled", "Cancelled"]);
     const nextStatus = body.status && (staff || customerAllowedStatuses.has(body.status)) ? body.status : existing.status;
-    if (!staff && body.date && body.date !== existing.date) {
+    const nextDate = body.date || existing.date;
+    const nextSlot = body.slotLabel || existing.slotLabel;
+    if (nextStatus !== "Cancelled" && (nextDate !== existing.date || nextSlot !== existing.slotLabel)) {
       const blockedDates = store.getKv("blocked_dates", []);
-      if (blockedDates.includes(body.date)) {
+      if (blockedDates.includes(nextDate)) {
         res.status(409).json({ success: false, message: "Selected reschedule date is unavailable." });
         return;
+      }
+      const slots = store.getKv("consultation_slots", []);
+      const matchedSlot = slots.find((s) => s.timeLabel === nextSlot);
+      if (matchedSlot) {
+        const existingOnSlot = store.db.prepare("SELECT id, data_json FROM consultations WHERE date = ? AND status != ?").all(nextDate, "Cancelled").filter((r) => r.id !== existing.id).map((r) => JSON.parse(r.data_json)).filter((b) => b.slotLabel === nextSlot).length;
+        if (existingOnSlot >= Math.max(1, matchedSlot.maxCapacity)) {
+          res.status(409).json({
+            success: false,
+            message: `The ${nextSlot} slot on ${nextDate} is full. Please choose another time slot.`
+          });
+          return;
+        }
       }
     }
     const next = {
       ...existing,
       status: nextStatus,
-      ...body.date ? { date: body.date } : {},
-      ...body.slotLabel ? { slotLabel: body.slotLabel } : {},
+      date: nextDate,
+      slotLabel: nextSlot,
       ...staff && body.paymentStatus ? { paymentStatus: body.paymentStatus } : {},
       ...typeof body.feedbackRating === "number" ? { feedbackRating: Math.min(5, Math.max(1, Math.round(body.feedbackRating))) } : {},
       ...body.feedbackComment !== void 0 ? { feedbackComment: String(body.feedbackComment).slice(0, 800) } : {},
@@ -1540,7 +1723,7 @@ function createApiV1Router(store) {
     store.addAuditLog(`Updated consultation ${next.id} -> ${next.status}`, staff ? "Consultations" : "Customer Self-Service");
     res.json({ success: true, data: next });
   });
-  router.put("/consultations/config", staffGuard, (req, res) => {
+  router.put("/consultations/config", ownerGuard, (req, res) => {
     const { services, consultants, blockedDates } = req.body;
     if (services) store.setKv("consultation_services", services);
     if (consultants) store.setKv("consultants", consultants);
@@ -1819,7 +2002,7 @@ function createApiV1Router(store) {
     store.db.prepare("UPDATE newsletter_subscribers SET data_json = ? WHERE email = ?").run(JSON.stringify(next), targetEmail);
     res.json({ success: true, data: next });
   });
-  router.patch("/newsletter/:email/unsubscribe", staffGuard, (req, res) => {
+  router.patch("/newsletter/:email/unsubscribe", ownerGuard, (req, res) => {
     const targetEmail = decodeURIComponent(req.params.email).trim().toLowerCase();
     const row = store.db.prepare("SELECT data_json FROM newsletter_subscribers WHERE email = ?").get(targetEmail);
     if (!row?.data_json) {
@@ -1872,7 +2055,7 @@ function createApiV1Router(store) {
     });
     res.status(202).json({ success: true });
   });
-  router.get("/admin/analytics", staffGuard, (req, res) => {
+  router.get("/admin/analytics", ownerGuard, (req, res) => {
     const range = String(req.query.range || "30d");
     const customFrom = req.query.from ? new Date(String(req.query.from)).getTime() : null;
     const customTo = req.query.to ? new Date(String(req.query.to)).getTime() + 864e5 : null;
@@ -2216,8 +2399,35 @@ function createApiV1Router(store) {
       return;
     }
     const txnid = String(payload.txnid || "");
-    const isPaid = forcedOutcome ? forcedOutcome === "success" : payload.status === "success";
+    const statusOk = String(payload.status || "").toLowerCase() === "success";
+    const isPaid = forcedOutcome === "failure" ? false : statusOk;
+    const getPayuRedirectUrl = (statusLabel) => {
+      const configuredOrigins = (process.env.FRONTEND_URL || "")
+        .split(",")
+        .map((s) => s.trim().replace(/\/+$/, ""))
+        .filter((s) => /^https?:\/\//i.test(s));
+      const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+      const targetOrigin = configuredOrigins.find((orig) => {
+        try {
+          return new URL(orig).host.toLowerCase() !== reqHost;
+        } catch {
+          return false;
+        }
+      }) || "";
+      return `${targetOrigin}/#/payment-status?orderId=${encodeURIComponent(txnid)}&status=${statusLabel}`;
+    };
     if (txnid) {
+      const dbOrder = store.getOrderById(txnid);
+      if (isPaid && dbOrder && payload.amount !== void 0 && Math.abs(Number(payload.amount) - Number(dbOrder.amount)) > 0.01) {
+        logEvent("warn", "payu_callback_amount_mismatch", { orderId: txnid, callbackAmount: payload.amount, orderAmount: dbOrder.amount });
+        store.reconcileOrderPaymentTransactional(txnid, false, String(payload.mihpayid || payload.bank_ref_num || txnid), "PayU");
+        if (forcedOutcome) {
+          res.redirect(302, getPayuRedirectUrl("failure"));
+          return;
+        }
+        res.status(409).json({ success: false, message: "PayU callback amount mismatch." });
+        return;
+      }
       store.reconcileOrderPaymentTransactional(
         txnid,
         isPaid,
@@ -2226,7 +2436,7 @@ function createApiV1Router(store) {
       );
     }
     if (forcedOutcome) {
-      res.redirect(302, `/#/payment-status?orderId=${encodeURIComponent(txnid)}&status=${isPaid ? "success" : "failure"}`);
+      res.redirect(302, getPayuRedirectUrl(isPaid ? "success" : "failure"));
       return;
     }
     res.json({ success: true });
@@ -2241,8 +2451,8 @@ function createApiV1Router(store) {
       return;
     }
     const { manualAwb, courierName } = req.body || {};
-    const srConfigured = hasShiprocketCredentials() && isRealEnvValue(process.env.SHIPROCKET_PICKUP_LOCATION);
-    const srMockMode = process.env.NODE_ENV !== "production" && !srConfigured && process.env.SHIPROCKET_DRIVER !== "live";
+    const srConfigured = hasShiprocketCredentials();
+    const srMockMode = process.env.NODE_ENV !== "production" && !srConfigured;
     if (!srConfigured && !srMockMode && !manualAwb) {
       res.status(400).json({
         success: false,
@@ -2284,7 +2494,7 @@ function createApiV1Router(store) {
     );
     res.json({ success: true, data: updated, shiprocketLive: srConfigured, shiprocketMock: !srConfigured && srMockMode });
   });
-  router.post("/articles", staffGuard, (req, res) => {
+  router.post("/articles", ownerGuard, (req, res) => {
     const art = req.body;
     const id = art.id || `art-${Date.now()}`;
     const full = { ...art, id };
@@ -2295,15 +2505,15 @@ function createApiV1Router(store) {
     store.addAuditLog(`Saved Vedic Journal article "${full.title}"`, "CMS");
     res.status(201).json({ success: true, data: full });
   });
-  router.delete("/articles/:id", staffGuard, (req, res) => {
+  router.delete("/articles/:id", ownerGuard, (req, res) => {
     store.deleteArticle(req.params.id);
     store.addAuditLog(`Deleted Vedic Journal article ${req.params.id}`, "CMS");
     res.json({ success: true });
   });
-  router.get("/admin/sales/in-house", staffGuard, (_req, res) => {
+  router.get("/admin/sales/in-house", ownerGuard, (_req, res) => {
     res.json({ success: true, data: store.getInHouseSales() });
   });
-  router.post("/admin/sales/in-house", staffGuard, (req, res) => {
+  router.post("/admin/sales/in-house", ownerGuard, (req, res) => {
     try {
       const body = req.body;
       if (!body.customerName?.trim() || !Array.isArray(body.items) || body.items.length === 0) {
@@ -2373,7 +2583,7 @@ function createApiV1Router(store) {
       res.status(400).json({ success: false, message: err instanceof Error ? err.message : "Unable to save in-house sale." });
     }
   });
-  router.put("/admin/sales/in-house/:id", staffGuard, (req, res) => {
+  router.put("/admin/sales/in-house/:id", ownerGuard, (req, res) => {
     const all = store.getInHouseSales();
     const existing = all.find((s) => s.id === req.params.id);
     if (!existing) {
@@ -2390,14 +2600,14 @@ function createApiV1Router(store) {
     store.upsertInHouseSale(updated);
     res.json({ success: true, data: updated });
   });
-  router.delete("/admin/sales/in-house/:id", staffGuard, (req, res) => {
+  router.delete("/admin/sales/in-house/:id", ownerGuard, (req, res) => {
     store.deleteInHouseSale(req.params.id);
     res.json({ success: true });
   });
-  router.get("/admin/sales/partners", staffGuard, (_req, res) => {
+  router.get("/admin/sales/partners", ownerGuard, (_req, res) => {
     res.json({ success: true, data: store.getSalesPartners() });
   });
-  router.post("/admin/sales/partners", staffGuard, (req, res) => {
+  router.post("/admin/sales/partners", ownerGuard, (req, res) => {
     const body = req.body;
     if (!body.name?.trim()) {
       res.status(400).json({ success: false, message: "Partner name is required." });
@@ -2419,14 +2629,14 @@ function createApiV1Router(store) {
     store.addAuditLog(`Saved sales partner ${partner.name}`, req.auth?.name || "Admin");
     res.status(201).json({ success: true, data: partner });
   });
-  router.delete("/admin/sales/partners/:id", staffGuard, (req, res) => {
+  router.delete("/admin/sales/partners/:id", ownerGuard, (req, res) => {
     store.deleteSalesPartner(req.params.id);
     res.json({ success: true });
   });
-  router.get("/admin/sales/outsourced", staffGuard, (_req, res) => {
+  router.get("/admin/sales/outsourced", ownerGuard, (_req, res) => {
     res.json({ success: true, data: store.getOutsourcedSales() });
   });
-  router.post("/admin/sales/outsourced", staffGuard, (req, res) => {
+  router.post("/admin/sales/outsourced", ownerGuard, (req, res) => {
     try {
       const body = req.body;
       if (!body.partnerId || !body.orderRef?.trim() || !body.itemSummary?.trim()) {
@@ -2472,7 +2682,7 @@ function createApiV1Router(store) {
       });
     }
   });
-  router.put("/admin/sales/outsourced/:id", staffGuard, (req, res) => {
+  router.put("/admin/sales/outsourced/:id", ownerGuard, (req, res) => {
     const existing = store.getOutsourcedSales().find((s) => s.id === req.params.id);
     if (!existing) {
       res.status(404).json({ success: false, message: "Outsourced sale not found." });
@@ -2488,14 +2698,14 @@ function createApiV1Router(store) {
     store.upsertOutsourcedSale(updated);
     res.json({ success: true, data: updated });
   });
-  router.delete("/admin/sales/outsourced/:id", staffGuard, (req, res) => {
+  router.delete("/admin/sales/outsourced/:id", ownerGuard, (req, res) => {
     store.deleteOutsourcedSale(req.params.id);
     res.json({ success: true });
   });
-  router.get("/admin/sales/payouts", staffGuard, (_req, res) => {
+  router.get("/admin/sales/payouts", ownerGuard, (_req, res) => {
     res.json({ success: true, data: store.getPartnerPayouts() });
   });
-  router.post("/admin/sales/payouts", staffGuard, (req, res) => {
+  router.post("/admin/sales/payouts", ownerGuard, (req, res) => {
     const body = req.body;
     const partner = store.getSalesPartners().find((p) => p.id === body.partnerId);
     if (!partner || !body.referenceNo?.trim() || !(Number(body.amount) > 0)) {

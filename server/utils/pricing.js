@@ -120,7 +120,8 @@ function computeOrderPricing(params) {
     paymentMethod,
     rules,
     settings,
-    stateCode
+    stateCode,
+    country = "India"
   } = params;
   const subtotal = items.reduce(
     (sum, item) => sum + (item.unitPrice + (item.customSizeCharge ?? 0)) * item.quantity,
@@ -132,7 +133,8 @@ function computeOrderPricing(params) {
   const firstSignInDiscount = applyFirstSignInDiscount ? Math.round(afterCoupon * 0.05) : 0;
   const taxableProductValue = Math.max(0, afterCoupon - firstSignInDiscount);
   const roundedFare = roundShiprocketFareUpTo10(originalShippingFare);
-  const qualifiesFreeShipping = taxableProductValue >= rules.freeShippingThreshold || couponEval.freeShipping;
+  const isIndiaOrder = !country || String(country).trim().toLowerCase() === "india";
+  const qualifiesFreeShipping = isIndiaOrder && taxableProductValue >= rules.freeShippingThreshold || couponEval.freeShipping;
   const shippingFee = qualifiesFreeShipping ? 0 : roundedFare;
   const codFee = paymentMethod === "COD" ? rules.codCharge : 0;
   let totalGst = 0;

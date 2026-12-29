@@ -14,6 +14,16 @@ function toThumbCandidate(url) {
   return url;
 }
 
+const API_BASE = (import.meta.env?.VITE_API_BASE_URL || "").replace(/\/$/, "");
+function resolveAssetUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const clean = url.trim();
+  if (clean.startsWith("/uploads/") && API_BASE) {
+    return `${API_BASE}${clean}`;
+  }
+  return clean;
+}
+
 const SmartImage = ({
   imageKey,
   src,
@@ -27,11 +37,12 @@ const SmartImage = ({
 }) => {
   const imgRef = useRef(null);
   const meta = IMAGE_MAP[imageKey] ?? IMAGE_MAP.rudraksha;
-  const hasExplicitSrc = Boolean(src && src.trim().length > 0);
+  const resolvedInputSrc = resolveAssetUrl(src);
+  const hasExplicitSrc = Boolean(resolvedInputSrc.length > 0);
   const preferredSrc = hasExplicitSrc
     ? variant === "full"
-      ? src
-      : toThumbCandidate(src)
+      ? resolvedInputSrc
+      : toThumbCandidate(resolvedInputSrc)
     : "";
 
   const [attempt, setAttempt] = useState(0);

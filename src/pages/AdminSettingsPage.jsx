@@ -105,11 +105,11 @@ const AdminSettingsPage = () => {
     onChange={(e) => setDraft({ ...draft, businessLegalName: e.target.value })}
   />
               <GlassInput
-    label="GSTIN (leave blank until verified)"
+    label="Seller GSTIN (GST Invoices)"
     type="text"
     value={draft.gstin}
     onChange={(e) => setDraft({ ...draft, gstin: e.target.value.toUpperCase() })}
-    placeholder="Optional · omitted from invoices if blank"
+    placeholder="e.g. 09DABPS4125L1ZE"
     className="font-mono text-mono-sm"
   />
               <GlassInput

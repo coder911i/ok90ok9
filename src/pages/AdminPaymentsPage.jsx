@@ -46,14 +46,18 @@ const AdminPaymentsPage = () => {
   }, [orders, paymentLog]);
   const returnQueueOrders = orders.filter((o) => Boolean(o.returnRequest));
   const selectedOrder = orders.find((o) => o.id === selectedOrderId) ?? orders[0];
-  const handleIssueRefund = (e) => {
+  const handleIssueRefund = async (e) => {
     e.preventDefault();
     if (!selectedOrder) return;
     const amt = Number(refundAmount) || selectedOrder.amount;
     const computedType = amt < selectedOrder.amount ? "Partial" : refundType;
-    processRefund(selectedOrder.id, amt, computedType);
-    sendOrderNotificationLog(selectedOrder.id, "Email", `${computedType} Refund Initiated (${formatINR(amt)})`);
-    setNotice(`${computedType} refund of ${formatINR(amt)} recorded for ${selectedOrder.id} and logged.`);
+    const result = await processRefund(selectedOrder.id, amt, computedType);
+    if (!result?.ok) {
+      setNotice(result?.message || `Refund could not be processed for ${selectedOrder.id}.`);
+      return;
+    }
+    sendOrderNotificationLog(selectedOrder.id, "Email", `${computedType} ${result.status} (${formatINR(amt)})`);
+    setNotice(`${computedType} refund of ${formatINR(amt)} for ${selectedOrder.id}: ${result.status} (ref: ${result.refundId || "recorded"}).`);
     setRefundAmount("");
   };
   return <AdminLayout

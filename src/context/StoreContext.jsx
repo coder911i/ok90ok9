@@ -89,6 +89,29 @@ function loadShopperBag() {
     return {};
   }
 }
+function sanitizeSeedAddresses(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (a) =>
+      !(
+        (a?.id === "addr-1" && a?.pincode === "110054") ||
+        (a?.id === "addr-2" && a?.pincode === "251001") ||
+        a?.label === "Muzaffarnagar Studio"
+      )
+  );
+}
+function sanitizeSeedProfile(rawProfile) {
+  const merged = rawProfile ? { ...DEFAULT_STATE.profile, ...rawProfile } : { ...DEFAULT_STATE.profile };
+  if (merged.email === "aarav.sharma@example.in") merged.email = "";
+  if (merged.fullName === "Aarav Sharma") merged.fullName = "";
+  if (merged.phone === "+91 98100 44210" || merged.phone === "+919810044210") merged.phone = "";
+  if (!merged.isSignedIn) {
+    merged.email = "";
+    merged.fullName = "";
+    merged.phone = "";
+  }
+  return merged;
+}
 function initStateWithBag() {
   const bag = loadShopperBag();
   return {
@@ -96,8 +119,8 @@ function initStateWithBag() {
     cart: bag.cart ?? DEFAULT_STATE.cart,
     wishlist: bag.wishlist ?? DEFAULT_STATE.wishlist,
     recentlyViewed: bag.recentlyViewed ?? DEFAULT_STATE.recentlyViewed,
-    addresses: bag.addresses ?? DEFAULT_STATE.addresses,
-    profile: bag.profile ? { ...DEFAULT_STATE.profile, ...bag.profile } : DEFAULT_STATE.profile
+    addresses: sanitizeSeedAddresses(bag.addresses ?? DEFAULT_STATE.addresses),
+    profile: sanitizeSeedProfile(bag.profile)
   };
 }
 const VALID_ROUTES = [
@@ -461,13 +484,15 @@ const StoreProvider = ({ children }) => {
       wishlist: prev.wishlist.includes(productId) ? prev.wishlist.filter((id) => id !== productId) : [...prev.wishlist, productId]
     }));
   };
-  const verifyPinCode = (pincode, orderValue) => checkPinServiceability(pincode, orderValue, state.shippingRules);
-  const verifyPinCodeRemote = async (pincode, orderValue, cod = false) => {
-    const clean = pincode.replace(/\D/g, "").slice(0, 6);
-    if (clean.length !== 6) {
-      return checkPinServiceability(clean, orderValue, state.shippingRules);
+  const verifyPinCode = (pincode, orderValue, country = "India") =>
+    checkPinServiceability(pincode, orderValue, state.shippingRules, country);
+  const verifyPinCodeRemote = async (pincode, orderValue, cod = false, country = "India") => {
+    const clean = String(pincode || "").trim();
+    const isIndia = !country || country.toLowerCase() === "india";
+    if ((isIndia && clean.replace(/\D/g, "").length !== 6) || (!isIndia && clean.length < 3)) {
+      return checkPinServiceability(clean, orderValue, state.shippingRules, country);
     }
-    const res = await apiClient.checkPincode(clean, orderValue, cod);
+    const res = await apiClient.checkPincode(clean, orderValue, cod, country);
     if (res.ok && res.data) {
       return res.data;
     }
@@ -670,8 +695,9 @@ const StoreProvider = ({ children }) => {
     }));
   };
   const logoutAllDevices = () => {
-    setInMemoryAuthToken(null);
-    void apiClient.logout();
+    void apiClient.logoutAll().finally(() => {
+      setInMemoryAuthToken(null);
+    });
     setState((prev) => ({
       ...prev,
       profile: {
@@ -1216,42 +1242,21 @@ const StoreProvider = ({ children }) => {
   const bulkUpdateOrderStatus = (orderIds, status) => {
     orderIds.forEach((id) => updateOrderStatus(id, status));
   };
-  const processRefund = (orderId, amount, type) => {
-    const target = state.orders.find((o) => o.id === orderId);
-    if (!target) return;
-    setState((prev) => {
-      const refund = {
-        id: `#RET-${3045 + prev.refunds.length}`,
-        orderId,
-        item: `${target.productName} (${type})`,
-        amount,
-        type,
-        status: `Refunded via ${target.paymentMethod}`,
-        expectedTimeline: "Credited in 3–5 business days"
-      };
-      return {
-        ...prev,
-        orders: prev.orders.map(
-          (o) => o.id === orderId ? { ...o, paymentStatus: type === "Full" ? "Refunded" : "Partially Refunded" } : o
-        ),
-        refunds: [refund, ...prev.refunds],
-        paymentLog: [
-          {
-            id: `txn-ref-${Date.now()}`,
-            orderId,
-            customerName: target.customerName,
-            method: target.paymentMethod,
-            amount,
-            status: "Refunded",
-            gatewayRef: `REF_${Date.now().toString().slice(-6)}`,
-            timestamp: "Just now"
-          },
-          ...prev.paymentLog
-        ],
-        auditLog: appendAudit(prev, "Owner", `Processed ${type} refund (₹${amount}) for ${orderId}`)
-      };
-    });
-    void apiClient.processRefund(orderId, amount, type).then(() => void hydrateFromBackend());
+  const processRefund = async (orderId, amount, type, idempotencyKey) => {
+    const key = idempotencyKey || `ref-${orderId}-${Math.round(Number(amount) * 100)}-${Date.now()}`;
+    const res = await apiClient.processRefund(orderId, amount, type, key);
+    if (!res.ok) {
+      return { ok: false, message: res.message || "Refund request failed." };
+    }
+    await hydrateFromBackend();
+    return {
+      ok: true,
+      duplicate: Boolean(res.duplicate),
+      status: res.data?.status || "Refund Pending",
+      paymentStatus: res.data?.paymentStatus || "Refund Pending",
+      gatewayConfirmed: Boolean(res.data?.gatewayConfirmed),
+      refundId: res.data?.refundId
+    };
   };
   const resolveReturnRequest = (orderId, decision, reverseAwb) => {
     const target = state.orders.find((o) => o.id === orderId);

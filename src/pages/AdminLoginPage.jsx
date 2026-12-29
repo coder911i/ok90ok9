@@ -12,6 +12,8 @@ const AdminLoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPasscode, setConfirmPasscode] = useState("");
+  const [setupSecret, setSetupSecret] = useState("");
+  const [setupSecretRequired, setSetupSecretRequired] = useState(false);
   const [challengeId, setChallengeId] = useState("");
   const [dev2faHint, setDev2faHint] = useState(null);
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
@@ -23,6 +25,7 @@ const AdminLoginPage = () => {
     void apiClient.getAdminAuthStatus().then((res) => {
       if (!active) return;
       if (res.ok && res.data?.bootstrapRequired) {
+        setSetupSecretRequired(Boolean(res.data?.setupSecretRequired));
         setMode("bootstrap");
       } else {
         setMode("creds");
@@ -47,7 +50,8 @@ const AdminLoginPage = () => {
     const res = await apiClient.bootstrapAdmin({
       email: email.trim(),
       passcode: password,
-      role
+      role,
+      ...(setupSecret.trim() ? { setupSecret: setupSecret.trim() } : {})
     });
     setSubmitting(false);
     if (!res.ok || !res.data) {
@@ -200,6 +204,13 @@ const AdminLoginPage = () => {
     value={confirmPasscode}
     onChange={(e) => setConfirmPasscode(e.target.value)}
   />
+              {setupSecretRequired && <GlassInput
+    label="One-Time Setup Secret (ADMIN_BOOTSTRAP_SECRET)"
+    type="password"
+    required
+    value={setupSecret}
+    onChange={(e) => setSetupSecret(e.target.value)}
+  />}
               {error && <p className="font-body text-body-md text-error">{error}</p>}
               <GlassButton type="submit" size="lg" fullWidth variant="primary" disabled={submitting}>
                 {submitting ? "Initializing..." : "Create Owner Account & Enter Control Centre"}

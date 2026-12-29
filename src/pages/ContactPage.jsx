@@ -5,8 +5,8 @@ import { GlassInput, GlassTextarea } from "../components/ui/GlassInput";
 import { useStore } from "../context/StoreContext";
 const ContactPage = () => {
   const { settings, profile, submitSupportTicket, submitContactForm, customerReplySupportTicket, tickets } = useStore();
-  const [name, setName] = useState(profile.fullName);
-  const [email, setEmail] = useState(profile.email);
+  const [name, setName] = useState(profile.isSignedIn ? profile.fullName || "" : "");
+  const [email, setEmail] = useState(profile.isSignedIn ? profile.email || "" : "");
   const [orderId, setOrderId] = useState("");
   const [message, setMessage] = useState("");
   const [replyDrafts, setReplyDrafts] = useState({});

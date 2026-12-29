@@ -158,10 +158,12 @@ test("HTTP e2e: owner backup upload -> restore reverts a live product change", a
   }
 });
 
-test("production bootstrap is 403 without ADMIN_PASSCODE and 409 with it or an admin row", async () => {
+test("production bootstrap requires ADMIN_BOOTSTRAP_SECRET (ignores ALLOW_OPEN_BOOTSTRAP) and locks with 409", async () => {
   const prevNodeEnv = process.env.NODE_ENV;
   const prevPass = process.env.ADMIN_PASSCODE;
   const prevOpen = process.env.ALLOW_OPEN_BOOTSTRAP;
+  const prevJwt = process.env.JWT_SECRET;
+  const prevBootSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
   const bootstrapBody = {
     email: "guard@example.com",
     passcode: "GuardPass#2026",
@@ -170,8 +172,10 @@ test("production bootstrap is 403 without ADMIN_PASSCODE and 409 with it or an a
 
   try {
     process.env.NODE_ENV = "production";
+    process.env.JWT_SECRET = "TestProdJwtSecret_AtLeast32CharsLong_2026!";
     delete process.env.ADMIN_PASSCODE;
-    delete process.env.ALLOW_OPEN_BOOTSTRAP;
+    delete process.env.ADMIN_BOOTSTRAP_SECRET;
+    process.env.ALLOW_OPEN_BOOTSTRAP = "true";
 
     let app = await bootHttpApp("nopass");
     let res = await fetch(`${app.base}/auth/admin/bootstrap`, {
@@ -179,9 +183,33 @@ test("production bootstrap is 403 without ADMIN_PASSCODE and 409 with it or an a
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(bootstrapBody)
     });
-    assert.equal(res.status, 403, "production bootstrap blocked without ADMIN_PASSCODE");
+    assert.equal(res.status, 403, "production bootstrap blocked even if ALLOW_OPEN_BOOTSTRAP=true");
     await closeHttpApp(app);
 
+    process.env.ADMIN_BOOTSTRAP_SECRET = "OneTimeSetupSecret_2026_Secure";
+    delete process.env.ALLOW_OPEN_BOOTSTRAP;
+    app = await bootHttpApp("bootsecret");
+    res = await fetch(`${app.base}/auth/admin/bootstrap`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bootstrapBody, setupSecret: "wrong-secret-value" })
+    });
+    assert.equal(res.status, 403, "wrong setup secret rejected");
+    res = await fetch(`${app.base}/auth/admin/bootstrap`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bootstrapBody, setupSecret: "OneTimeSetupSecret_2026_Secure" })
+    });
+    assert.equal(res.status, 201, "valid setup secret creates first admin");
+    res = await fetch(`${app.base}/auth/admin/bootstrap`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bootstrapBody, setupSecret: "OneTimeSetupSecret_2026_Secure" })
+    });
+    assert.equal(res.status, 409, "bootstrap locked once admin row exists");
+    await closeHttpApp(app);
+
+    delete process.env.ADMIN_BOOTSTRAP_SECRET;
     process.env.ADMIN_PASSCODE = "GuardPass#2026";
     app = await bootHttpApp("pass");
     res = await fetch(`${app.base}/auth/admin/bootstrap`, {
@@ -214,5 +242,9 @@ test("production bootstrap is 403 without ADMIN_PASSCODE and 409 with it or an a
     else process.env.ADMIN_PASSCODE = prevPass;
     if (prevOpen === undefined) delete process.env.ALLOW_OPEN_BOOTSTRAP;
     else process.env.ALLOW_OPEN_BOOTSTRAP = prevOpen;
+    if (prevJwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prevJwt;
+    if (prevBootSecret === undefined) delete process.env.ADMIN_BOOTSTRAP_SECRET;
+    else process.env.ADMIN_BOOTSTRAP_SECRET = prevBootSecret;
   }
 });

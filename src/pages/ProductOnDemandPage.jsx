@@ -6,9 +6,9 @@ import { useStore } from "../context/StoreContext";
 import { formatINR } from "../data/seedData";
 const ProductOnDemandPage = () => {
   const { categories, podRequests, profile, addresses, submitPodRequest, decidePodRequest, navigate } = useStore();
-  const [customerName, setCustomerName] = useState(profile.fullName || "");
-  const [phone, setPhone] = useState(profile.phone || "");
-  const [email, setEmail] = useState(profile.email || "");
+  const [customerName, setCustomerName] = useState(profile.isSignedIn ? profile.fullName || "" : "");
+  const [phone, setPhone] = useState(profile.isSignedIn ? profile.phone || "" : "");
+  const [email, setEmail] = useState(profile.isSignedIn ? profile.email || "" : "");
   const [productTitle, setProductTitle] = useState("");
   const [category, setCategory] = useState("Rudraksh");
   const [desiredMaterial, setDesiredMaterial] = useState("");

@@ -134,12 +134,73 @@ async function fetchLiveShiprocketRate(pincode, cod) {
     };
   }
 }
-async function lookupPinServiceabilityServer(rawPin, rules, orderValue = 0, codRequested = false) {
+async function lookupPinServiceabilityServer(rawPin, rules, orderValue = 0, codRequested = false, country = "India") {
+  const cleanCountry = String(country || "India").trim() || "India";
+  const isIndia = cleanCountry.toLowerCase() === "india";
+  if (!isIndia) {
+    const cleanIntl = String(rawPin || "").replace(/[^a-zA-Z0-9\s-]/g, "").trim().toUpperCase().slice(0, 12);
+    if (cleanIntl.length < 3) {
+      return {
+        pincode: cleanIntl,
+        country: cleanCountry,
+        serviceable: false,
+        shiprocketConfigured: false,
+        shiprocketLive: false,
+        apiError: false,
+        city: cleanCountry,
+        state: cleanCountry,
+        stateCode: "EX",
+        estimatedDays: 0,
+        estimatedDateLabel: "Not available",
+        originalFare: 0,
+        roundedFare: 0,
+        shippingFee: 0,
+        roundingSource: "international_zone_rule",
+        codAvailable: false,
+        codFee: rules.codCharge,
+        courierName: "DHL / Aramex Worldwide",
+        dispatchSla: `Enter your ${cleanCountry} postal code (at least 3 characters).`,
+        message: `Please enter a valid postal / ZIP code for ${cleanCountry}.`
+      };
+    }
+    const intlRate = Number(rules?.internationalRate ?? 1490);
+    const roundedFare = roundShiprocketFareUpTo10(intlRate);
+    const days = 10;
+    const eta = new Date(Date.now() + days * 864e5);
+    const estimatedDateLabel = eta.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short"
+    });
+    return {
+      pincode: cleanIntl,
+      country: cleanCountry,
+      serviceable: true,
+      shiprocketConfigured: false,
+      shiprocketLive: false,
+      apiError: false,
+      city: cleanCountry,
+      state: cleanCountry,
+      stateCode: "EX",
+      estimatedDays: days,
+      estimatedDateLabel,
+      originalFare: intlRate,
+      roundedFare,
+      shippingFee: roundedFare,
+      roundingSource: "international_zone_rule",
+      codAvailable: false,
+      codFee: rules.codCharge,
+      courierName: "DHL / Aramex Worldwide Insured",
+      dispatchSla: "Insured worldwide express dispatch within 24–48 hours",
+      message: `Worldwide insured delivery to ${cleanCountry} (${cleanIntl}). Shipping ₹${roundedFare}. Est. by ${estimatedDateLabel}.`
+    };
+  }
   const clean = String(rawPin || "").replace(/\D/g, "").slice(0, 6);
   const shiprocketConfigured = hasShiprocketCredentials();
   if (clean.length !== 6 || BLOCKED_PIN_PREFIXES.some((p) => clean.startsWith(p))) {
     return {
       pincode: clean,
+      country: "India",
       serviceable: false,
       shiprocketConfigured,
       shiprocketLive: false,
@@ -264,14 +325,14 @@ async function createLiveShiprocketOrder(order) {
     const payload = {
       order_id: order.id.replace("#", ""),
       order_date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " "),
-      pickup_location: process.env.SHIPROCKET_PICKUP_LOCATION?.trim() || "Primary",
+      pickup_location: process.env.SHIPROCKET_PICKUP_LOCATION?.trim() || "Home",
       billing_customer_name: firstName,
       billing_last_name: lastName,
       billing_address: order.billingAddressText || order.shippingAddressText,
       billing_city: order.destination.split(",")[0]?.trim() || "New Delhi",
       billing_pincode: order.pincode,
       billing_state: order.destination.split(",")[1]?.trim() || "Delhi",
-      billing_country: "India",
+      billing_country: order.country || "India",
       billing_email: order.customerEmail,
       billing_phone: cleanPhone,
       shipping_is_billing: true,

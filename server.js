@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -11,7 +12,9 @@ import { isRealEnvValue, resolveUploadsDir } from "./server/utils/env.js";
 import { logEvent } from "./server/utils/logger.js";
 import { createRateLimiter } from "./server/utils/rateLimit.js";
 import { handleGeminiChat } from "./server/routes/geminiChat.js";
+import { assertProductionJwtSecret } from "./server/utils/auth.js";
 async function createApp(options) {
+  assertProductionJwtSecret();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
@@ -23,6 +26,67 @@ async function createApp(options) {
     const isHttps = req.secure || String(req.headers["x-forwarded-proto"] || "").includes("https");
     if (isHttps && process.env.NODE_ENV === "production") {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    next();
+  });
+  // Hard block all private files, databases, backups, source, docs, exports, and /@fs/ bypass variants in BOTH dev and production.
+  const SENSITIVE_PREFIXES = [
+    "/data",
+    "/exports",
+    "/server",
+    "/scripts",
+    "/docs",
+    "/.git",
+    "/.env",
+    "/.aistudio",
+    "/design",
+    "/ecosystem.config"
+  ];
+  const SENSITIVE_EXT_RE = /\.(?:db|db-wal|db-shm|sqlite|sqlite3|sql|bak|pem|key|crt|env|log)$/i;
+  const isBlockedPrivatePath = (rawUrl) => {
+    let candidate = String(rawUrl || "").split("?")[0].split("#")[0];
+    // Decode up to 3 times to catch double/triple percent-encoding tricks.
+    for (let i = 0; i < 3; i++) {
+      try {
+        const next = decodeURIComponent(candidate);
+        if (next === candidate) break;
+        candidate = next;
+      } catch {
+        return true;
+      }
+    }
+    const lower = candidate.replace(/\\/g, "/").replace(/\/{2,}/g, "/").toLowerCase();
+    // Normalize dot segments to block /assets/../../data/store.db tricks.
+    const norm = path.posix.normalize(lower.startsWith("/") ? lower : `/${lower}`);
+    const checkList = [lower, norm];
+    for (const p of checkList) {
+      if (p.includes("\0")) return true;
+      if (p.startsWith("/@fs/") || p.startsWith("/@id/") && p.includes("..")) {
+        const fsTarget = p.replace(/^\/@fs\//, "/");
+        if (
+          /\/(data|backups|exports|server|scripts|docs|design|\.git|\.aistudio)(\/|$)/i.test(fsTarget) ||
+          /\/\.env/i.test(fsTarget) ||
+          SENSITIVE_EXT_RE.test(fsTarget)
+        ) {
+          return true;
+        }
+      }
+      if (SENSITIVE_EXT_RE.test(p)) return true;
+      if (/^\/assets\/aistudio\/.*\.pdf$/i.test(p)) return true;
+      if (/\/\.env(\b|\/|\.)/i.test(p)) return true;
+      if (/\/package(-lock)?\.json$/i.test(p) || /\/bun\.lock$/i.test(p)) return true;
+      for (const prefix of SENSITIVE_PREFIXES) {
+        if (p === prefix || p.startsWith(`${prefix}/`) || p.startsWith(`${prefix}.`)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  app.use((req, res, next) => {
+    if (isBlockedPrivatePath(req.originalUrl || req.url || req.path)) {
+      res.status(403).type("text/plain").send("Forbidden");
+      return;
     }
     next();
   });
@@ -73,15 +137,40 @@ async function createApp(options) {
     })
   );
   app.use(express.urlencoded({ extended: true, limit: "4mb" }));
-  const allowedOrigins = (process.env.FRONTEND_URL || "").split(",").map((o) => o.trim()).filter(Boolean);
+  const normalizeOrigin = (val) =>
+    String(val || "")
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+  const envOrigins = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean);
+  const defaultStorefrontOrigins =
+    process.env.NODE_ENV === "production"
+      ? [
+          "https://vaidikvidhya.com",
+          "https://www.vaidikvidhya.com",
+          "https://astrologicalsolutions.in",
+          "https://www.astrologicalsolutions.in"
+        ]
+      : [];
+  const allowedOrigins = Array.from(new Set([...envOrigins, ...defaultStorefrontOrigins]));
   if (allowedOrigins.length > 0) {
     app.use((req, res, next) => {
-      const origin = req.headers.origin;
-      if (origin && allowedOrigins.includes(origin)) {
-        res.setHeader("Access-Control-Allow-Origin", origin);
+      const rawOrigin = req.headers.origin;
+      const normalizedOrigin = normalizeOrigin(rawOrigin);
+      if (rawOrigin && allowedOrigins.includes(normalizedOrigin)) {
+        res.setHeader("Access-Control-Allow-Origin", rawOrigin);
+        res.setHeader("Vary", "Origin");
         res.setHeader("Access-Control-Allow-Credentials", "true");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        res.setHeader(
+          "Access-Control-Allow-Headers",
+          "Content-Type, Authorization, X-Order-Key, X-Setup-Secret, X-Requested-With"
+        );
         res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+        res.setHeader("Access-Control-Max-Age", "86400");
       }
       if (req.method === "OPTIONS") {
         res.sendStatus(204);
@@ -96,10 +185,14 @@ async function createApp(options) {
     await store.initTursoFromEnv();
     logEvent("info", "turso_sync_initialized", { host: store.tursoHostLabel });
   }
-  if (process.env.NODE_ENV === "production" && !isRealEnvValue(process.env.ADMIN_PASSCODE)) {
-    logEvent("warn", "admin_passcode_missing_in_production", {
+  if (
+    process.env.NODE_ENV === "production" &&
+    !isRealEnvValue(process.env.ADMIN_PASSCODE) &&
+    !isRealEnvValue(process.env.ADMIN_BOOTSTRAP_SECRET)
+  ) {
+    logEvent("warn", "admin_bootstrap_secret_missing_in_production", {
       message:
-        "ADMIN_PASSCODE is not set. /auth/admin/bootstrap is disabled in production until ADMIN_PASSCODE is set or ALLOW_OPEN_BOOTSTRAP=true is explicitly provided."
+        "Neither ADMIN_PASSCODE nor ADMIN_BOOTSTRAP_SECRET is set. /auth/admin/bootstrap is disabled in production until ADMIN_BOOTSTRAP_SECRET (16+ chars) or ADMIN_PASSCODE is configured."
     });
   }
   const uploadsDir = resolveUploadsDir();
@@ -286,7 +379,7 @@ ${urls.join("\n")}
     res.send(xml);
   });
   let viteServer = null;
-  const useVite = options?.attachVite ?? process.env.NODE_ENV !== "production";
+  const useVite = options?.attachVite ?? (process.env.NODE_ENV !== "production" && fs.existsSync(path.join(process.cwd(), "index.html")));
   if (useVite) {
     const { createServer: createViteServer } = await import("vite");
     const hmrDisabled = process.env.DISABLE_HMR === "true";
@@ -306,28 +399,40 @@ ${urls.join("\n")}
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), "dist");
-    app.use(
-      express.static(distDir, {
-        etag: true,
-        setHeaders: (res, filePath) => {
-          const norm = filePath.replace(/\\/g, "/");
-          if (norm.includes("/assets/") && !norm.includes("/src/assets/")) {
-            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-          } else if (/\.(?:png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(norm)) {
-            res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
-          } else if (norm.endsWith(".html")) {
-            res.setHeader("Cache-Control", "no-cache");
+    const indexHtmlPath = path.join(distDir, "index.html");
+    const hasDistSpa = fs.existsSync(indexHtmlPath);
+    if (hasDistSpa) {
+      app.use(
+        express.static(distDir, {
+          etag: true,
+          setHeaders: (res, filePath) => {
+            const norm = filePath.replace(/\\/g, "/");
+            if (norm.includes("/assets/") && !norm.includes("/src/assets/")) {
+              res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+            } else if (/\.(?:png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(norm)) {
+              res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+            } else if (norm.endsWith(".html")) {
+              res.setHeader("Cache-Control", "no-cache");
+            }
           }
-        }
-      })
-    );
+        })
+      );
+    }
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
         next();
         return;
       }
+      if (!hasDistSpa) {
+        res.status(200).json({
+          success: true,
+          service: "AstroLogical Solutions API",
+          health: "/api/v1/health"
+        });
+        return;
+      }
       res.setHeader("Cache-Control", "no-cache");
-      res.sendFile(path.join(distDir, "index.html"));
+      res.sendFile(indexHtmlPath);
     });
   }
   app.use((err, req, res, _next) => {
@@ -347,9 +452,18 @@ ${urls.join("\n")}
   });
   return { app, store, vite: viteServer };
 }
-const isMainModule = Boolean(process.argv[1]) && (import.meta.url === `file://${path.resolve(process.argv[1])}` || process.argv[1].endsWith("server.js"));
-if (isMainModule) {
-  const port = Number(process.env.PORT || 3e3);
+const entryArg = String(process.argv[1] || "");
+const isLsNodeOrPassenger =
+  /lsnode|passenger/i.test(entryArg) ||
+  Boolean(process.env.LSWS_EDITION || process.env.LITESPEED || process.env.PASSENGER_APP_ENV);
+const isMainModule =
+  Boolean(entryArg) &&
+  (import.meta.url === `file://${path.resolve(entryArg)}` || entryArg.endsWith("server.js"));
+if (isMainModule || isLsNodeOrPassenger) {
+  const rawPort = process.env.PORT;
+  const port = rawPort && /^\d+$/.test(String(rawPort).trim())
+    ? Number(String(rawPort).trim())
+    : (rawPort && String(rawPort).trim()) || 3e3;
   const httpServer = http.createServer();
   createApp({ syncHostinger: true, httpServer }).then(({ app, store, vite }) => {
     httpServer.on("request", app);
@@ -390,13 +504,18 @@ if (isMainModule) {
       }
       process.exit(1);
     });
-    httpServer.listen(port, "0.0.0.0", () => {
-      console.log(`Astro Logical full-stack server running on http://0.0.0.0:${port}`);
-    });
+    const onListen = () => {
+      console.log(`Astro Logical full-stack server running on ${typeof port === "string" ? port : `http://0.0.0.0:${port}`}`);
+    };
+    if (typeof port === "string") {
+      httpServer.listen(port, onListen);
+    } else {
+      httpServer.listen(port, "0.0.0.0", onListen);
+    }
   }).catch((err) => {
-    logEvent("error", "server_startup_failed", {
-      message: err instanceof Error ? err.message : String(err)
-    });
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[AstroLogical Solutions] Server startup failed:", message);
+    logEvent("error", "server_startup_failed", { message });
     process.exit(1);
   });
 }

@@ -13,9 +13,9 @@ const AuthPage = () => {
   const [authTab, setAuthTab] = useState("otp");
   const [otpChannel, setOtpChannel] = useState("email");
   const [emailMode, setEmailMode] = useState("login");
-  const [fullName, setFullName] = useState(profile.fullName || "");
-  const [phone, setPhone] = useState(profile.phone || "+91 ");
-  const [email, setEmail] = useState(profile.email || "");
+  const [fullName, setFullName] = useState(profile.isSignedIn ? profile.fullName || "" : "");
+  const [phone, setPhone] = useState(profile.isSignedIn ? profile.phone || "" : "");
+  const [email, setEmail] = useState(profile.isSignedIn ? profile.email || "" : "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -334,28 +334,31 @@ const AuthPage = () => {
                       <GlassInput
                         label="Full Name (Optional)"
                         type="text"
+                        autoComplete="off"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Aarav Sharma"
+                        placeholder="Enter your full name"
                       />
 
                       {otpChannel === "email" ? (
                         <GlassInput
                           label="Email Address"
                           type="email"
+                          autoComplete="off"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="you@example.com"
+                          placeholder="Enter your email address"
                           required
                         />
                       ) : (
                         <GlassInput
                           label="WhatsApp / Mobile Number"
                           type="tel"
+                          autoComplete="off"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+91 98100 44210"
-                          className="font-mono"
+                          placeholder="Enter 10-digit mobile number"
+                          className="font-body tabular-nums"
                           required
                         />
                       )}
