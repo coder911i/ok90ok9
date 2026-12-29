@@ -6,7 +6,7 @@ import { GlassInput, GlassSelect } from "../components/ui/GlassInput";
 import { useStore } from "../context/StoreContext";
 import { apiClient, setInMemoryAuthToken } from "../services/apiClient";
 const AdminLoginPage = () => {
-  const { navigate, loginAdmin } = useStore();
+  const { navigate, loginAdmin, retryBootstrap } = useStore();
   const [mode, setMode] = useState("loading");
   const [role, setRole] = useState("Owner");
   const [email, setEmail] = useState("");
@@ -56,6 +56,7 @@ const AdminLoginPage = () => {
     }
     setInMemoryAuthToken(res.data.token);
     loginAdmin(res.data.role);
+    await retryBootstrap();
     navigate("admin-dashboard");
   };
   const handleContinue = async (e) => {
@@ -108,6 +109,7 @@ const AdminLoginPage = () => {
     }
     setInMemoryAuthToken(res.data.token);
     loginAdmin(res.data.role);
+    await retryBootstrap();
     navigate("admin-dashboard");
   };
   return <div className="min-h-screen text-light-on-surface flex items-center justify-center px-3 sm:px-6 py-8">

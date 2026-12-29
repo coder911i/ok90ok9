@@ -43,6 +43,16 @@ const INDIAN_STATES = [
   { name: "Bihar", code: "BR" },
   { name: "Assam", code: "AS" }
 ];
+const cleanStreet = (value, city, state, pincode) => {
+  const raw = String(value || "").trim();
+  if (!raw || !city || !pincode) return raw;
+  const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const marker = new RegExp(
+    `,\\s*${escape(city)}\\s*,\\s*${escape(state)}\\s*(?:\\([^)]*\\))?\\s*-\\s*${pincode}\\b.*$`,
+    "i"
+  );
+  return raw.replace(marker, "").trim() || raw;
+};
 const CartCheckoutPage = () => {
   const {
     cart,
@@ -88,9 +98,10 @@ const CartCheckoutPage = () => {
   const freeShipProgress = freeShipThreshold > 0 ? Math.min(100, Math.round(subtotal / freeShipThreshold * 100)) : 100;
   const availableCoupons = useMemo(() => getActiveCoupons(coupons), [coupons]);
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-  const [customerName, setCustomerName] = useState(profile.fullName || "");
-  const [customerPhone, setCustomerPhone] = useState(profile.phone || "");
-  const [customerEmail, setCustomerEmail] = useState(profile.email || "");
+  const guestCheckout = !profile.isSignedIn;
+  const [customerName, setCustomerName] = useState(guestCheckout ? "" : profile.fullName || "");
+  const [customerPhone, setCustomerPhone] = useState(guestCheckout ? "" : profile.phone || "");
+  const [customerEmail, setCustomerEmail] = useState(guestCheckout ? "" : profile.email || "");
   const [otpSent, setOtpSent] = useState(false);
   const [otpChallengeId, setOtpChallengeId] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -114,20 +125,20 @@ const CartCheckoutPage = () => {
     const t = setTimeout(() => setResendTimer((r) => Math.max(0, r - 1)), 1e3);
     return () => clearTimeout(t);
   }, [resendTimer]);
-  const [street, setStreet] = useState(defaultAddress?.street || "28 Shastri Nagar, Near Shiv Chowk");
-  const [city, setCity] = useState(defaultAddress?.city || "New Delhi");
-  const [stateName, setStateName] = useState(defaultAddress?.state || "Delhi");
-  const [stateCode, setStateCode] = useState(defaultAddress?.stateCode || "DL");
-  const [pincode, setPincode] = useState(defaultAddress?.pincode || "110001");
-  const [pinLoading, setPinLoading] = useState(true);
-  const [pinResult, setPinResult] = useState({
-    pincode: defaultAddress?.pincode || "110001",
+  const [street, setStreet] = useState(() => guestCheckout ? "" : cleanStreet(defaultAddress?.street || "", defaultAddress?.city || "", defaultAddress?.state || "", defaultAddress?.pincode || ""));
+  const [city, setCity] = useState(() => guestCheckout ? "" : defaultAddress?.city || "");
+  const [stateName, setStateName] = useState(() => guestCheckout ? "Uttar Pradesh" : defaultAddress?.state || "Uttar Pradesh");
+  const [stateCode, setStateCode] = useState(() => guestCheckout ? "UP" : defaultAddress?.stateCode || "UP");
+  const [pincode, setPincode] = useState(() => guestCheckout ? "" : defaultAddress?.pincode || "");
+  const [pinLoading, setPinLoading] = useState(() => !guestCheckout && Boolean((defaultAddress?.pincode || "").replace(/\D/g, "").length === 6));
+  const [pinResult, setPinResult] = useState(() => ({
+    pincode: guestCheckout ? "" : defaultAddress?.pincode || "",
     serviceable: false,
     apiError: false,
-    pending: true,
-    city: defaultAddress?.city || "",
-    state: defaultAddress?.state || "",
-    stateCode: defaultAddress?.stateCode || "",
+    pending: !guestCheckout,
+    city: guestCheckout ? "" : defaultAddress?.city || "",
+    state: guestCheckout ? "" : defaultAddress?.state || "",
+    stateCode: guestCheckout ? "" : defaultAddress?.stateCode || "",
     estimatedDays: 0,
     estimatedDateLabel: "",
     originalFare: 0,
@@ -137,9 +148,9 @@ const CartCheckoutPage = () => {
     codAvailable: false,
     codFee: shippingRules.codCharge,
     courierName: "",
-    dispatchSla: "Checking shipping rate...",
-    message: "Checking delivery availability & shipping cost..."
-  });
+    dispatchSla: guestCheckout ? "Enter a valid 6-digit Indian PIN code" : "Checking shipping rate...",
+    message: guestCheckout ? "Enter a valid 6-digit Indian PIN code to check delivery & COD." : "Checking delivery availability & shipping cost..."
+  }));
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
   const [billingAddress, setBillingAddress] = useState("");
   useEffect(() => {
@@ -255,7 +266,7 @@ const CartCheckoutPage = () => {
   const handleSelectSavedAddress = async (addrId) => {
     const addr = addresses.find((a) => a.id === addrId);
     if (!addr) return;
-    setStreet(addr.street);
+    setStreet(cleanStreet(addr.street, addr.city, addr.state, addr.pincode));
     setCity(addr.city);
     setStateName(addr.state);
     setStateCode(addr.stateCode);
@@ -280,7 +291,8 @@ const CartCheckoutPage = () => {
       setCheckoutError("Please verify your mobile OTP (or sign in via Google) before placing the order.");
       return;
     }
-    if (!street.trim() || !city.trim() || !pinResult.serviceable) {
+    const cleanedStreet = cleanStreet(street, city, stateName, pincode);
+    if (!cleanedStreet.trim() || !city.trim() || !pinResult.serviceable) {
       setCheckoutError(pinResult.serviceable ? "Please enter your complete delivery street address." : pinResult.message);
       return;
     }
@@ -289,7 +301,7 @@ const CartCheckoutPage = () => {
       return;
     }
     setIsPlacing(true);
-    const shippingFull = `${street.trim()}, ${city.trim()}, ${stateName} (${stateCode}) - ${pincode}`;
+    const shippingFull = `${cleanedStreet.trim()}, ${city.trim()}, ${stateName} (${stateCode}) - ${pincode}`;
     const billingFull = billingSameAsShipping ? shippingFull : billingAddress.trim() || shippingFull;
     const result = await placeOrder({
       idempotencyKey,

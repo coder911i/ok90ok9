@@ -2,16 +2,16 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://astrologicalsolutions.in/#/home</loc><priority>1.0</priority></url>
   <url><loc>https://astrologicalsolutions.in/#/shop</loc><priority>0.95</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/kundali</loc><priority>0.9</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/astrology</loc><priority>0.85</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/numerology</loc><priority>0.85</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/vastu</loc><priority>0.85</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/astrology</loc><priority>0.90</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/numerology</loc><priority>0.90</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/vastu</loc><priority>0.90</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/kundali</loc><priority>0.90</priority></url>
   <url><loc>https://astrologicalsolutions.in/#/journal</loc><priority>0.85</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/navagraha</loc><priority>0.8</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/navagraha</loc><priority>0.80</priority></url>
   <url><loc>https://astrologicalsolutions.in/#/solar-system</loc><priority>0.75</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/product-on-demand</loc><priority>0.8</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/product-on-demand</loc><priority>0.80</priority></url>
   <url><loc>https://astrologicalsolutions.in/#/about</loc><priority>0.75</priority></url>
   <url><loc>https://astrologicalsolutions.in/#/contact</loc><priority>0.75</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/faq</loc><priority>0.75</priority></url>
-  <url><loc>https://astrologicalsolutions.in/#/legal</loc><priority>0.6</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/faq</loc><priority>0.80</priority></url>
+  <url><loc>https://astrologicalsolutions.in/#/legal</loc><priority>0.60</priority></url>
 </urlset>

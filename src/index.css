@@ -49,8 +49,8 @@
   --color-dark-outline: #6E797F;
   --color-dark-outline-variant: #283237;
 
-  --font-display: "Cinzel", "Cormorant Garamond", "Tiro Devanagari Hindi", Georgia, serif;
-  --font-headline: "Cormorant Garamond", "Tiro Devanagari Hindi", Georgia, serif;
+  --font-display: "Lora", "Tiro Devanagari Hindi", Georgia, serif;
+  --font-headline: "Lora", "Tiro Devanagari Hindi", Georgia, serif;
   --font-title: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-label: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
@@ -407,6 +407,63 @@ body {
 .dhoop-smoke-d {
   animation-duration: 6.8s;
   animation-delay: 3.1s;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 32s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes popup3dIn {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) scale(1);
+  }
+}
+
+.animate-popup-3d-in {
+  animation: popup3dIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fadeInSoft {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeInSoft 0.22s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

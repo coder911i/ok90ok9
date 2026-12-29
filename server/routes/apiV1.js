@@ -464,7 +464,7 @@ function createApiV1Router(store) {
     const customerPhone = row.target.includes("@") ? "" : row.target;
     const customerEmail = email || (row.target.includes("@") ? row.target : "");
     const resolvedName = fullName?.trim() || "Devotee";
-    const existingCust = store.db.prepare('SELECT * FROM customers WHERE phone = ? OR (email != "" AND email = ?)').get(customerPhone, customerEmail);
+    const existingCust = store.db.prepare("SELECT * FROM customers WHERE phone = ? OR (email != '' AND email = ?)").get(customerPhone, customerEmail);
     if (!existingCust) {
       const cust = {
         id: `cust-${Date.now()}`,

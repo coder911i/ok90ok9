@@ -27,6 +27,30 @@ const STATE_BY_PREFIX = {
   "8": { state: "Bihar / Jharkhand", stateCode: "10", zone: "rest", days: 4 },
   "9": { state: "Special Postal / Remote Sector", stateCode: "01", zone: "remote", days: 6 }
 };
+const PIN_PREFIX_ZONE = {
+  "11": { city: "New Delhi", state: "Delhi", stateCode: "07", zone: "north", days: 3 },
+  "12": { city: "Gurugram", state: "Haryana", stateCode: "06", zone: "north", days: 3 },
+  "13": { city: "Chandigarh", state: "Chandigarh", stateCode: "04", zone: "north", days: 3 },
+  "14": { city: "Ludhiana", state: "Punjab", stateCode: "03", zone: "north", days: 3 },
+  "20": { city: "Noida", state: "Uttar Pradesh", stateCode: "09", zone: "north", days: 2 },
+  "22": { city: "Lucknow", state: "Uttar Pradesh", stateCode: "09", zone: "north", days: 3 },
+  "24": { city: "Dehradun", state: "Uttarakhand", stateCode: "05", zone: "north", days: 3 },
+  "25": { city: "Muzaffarnagar", state: "Uttar Pradesh", stateCode: "09", zone: "north", days: 3 },
+  "30": { city: "Jaipur", state: "Rajasthan", stateCode: "08", zone: "rest", days: 3 },
+  "38": { city: "Ahmedabad", state: "Gujarat", stateCode: "24", zone: "rest", days: 4 },
+  "40": { city: "Mumbai", state: "Maharashtra", stateCode: "27", zone: "rest", days: 4 },
+  "41": { city: "Pune", state: "Maharashtra", stateCode: "27", zone: "rest", days: 4 },
+  "44": { city: "Nagpur", state: "Maharashtra", stateCode: "27", zone: "rest", days: 4 },
+  "45": { city: "Indore", state: "Madhya Pradesh", stateCode: "23", zone: "rest", days: 4 },
+  "50": { city: "Hyderabad", state: "Telangana", stateCode: "36", zone: "rest", days: 4 },
+  "56": { city: "Bengaluru", state: "Karnataka", stateCode: "29", zone: "rest", days: 4 },
+  "60": { city: "Chennai", state: "Tamil Nadu", stateCode: "33", zone: "rest", days: 5 },
+  "68": { city: "Kochi", state: "Kerala", stateCode: "32", zone: "rest", days: 5 },
+  "70": { city: "Kolkata", state: "West Bengal", stateCode: "19", zone: "remote", days: 4 },
+  "75": { city: "Bhubaneswar", state: "Odisha", stateCode: "21", zone: "remote", days: 5 },
+  "78": { city: "Guwahati", state: "Assam", stateCode: "18", zone: "remote", days: 6 },
+  "80": { city: "Patna", state: "Bihar", stateCode: "10", zone: "rest", days: 4 }
+};
 const BLOCKED_PIN_PREFIXES = ["000"];
 let cachedShiprocketToken = null;
 const rateCache = /* @__PURE__ */ new Map();
@@ -137,8 +161,8 @@ async function lookupPinServiceabilityServer(rawPin, rules, orderValue = 0, codR
     };
   }
   const catalog = PIN_CATALOG[clean];
-  const zoneInfo = STATE_BY_PREFIX[clean[0]] ?? { state: "India", stateCode: "07", zone: "rest", days: 4 };
-  const city = catalog?.city ?? `PIN ${clean} Region`;
+  const zoneInfo = PIN_PREFIX_ZONE[clean.slice(0, 2)] ?? STATE_BY_PREFIX[clean[0]] ?? { city: "India", state: "India", stateCode: "07", zone: "rest", days: 4 };
+  const city = catalog?.city ?? zoneInfo.city ?? `PIN ${clean} Region`;
   const state = catalog?.state ?? zoneInfo.state;
   const stateCode = catalog?.stateCode ?? zoneInfo.stateCode;
   const liveResult = await fetchLiveShiprocketRate(clean, codRequested);
