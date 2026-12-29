@@ -1110,9 +1110,9 @@ const ProductDetailPage = () => {
       </main>
 
       {
-    /* Mobile Sticky Quick Purchase Bar above Bottom Nav */
+    /* Mobile Sticky Quick Purchase Bar */
   }
-      <div className="lg:hidden fixed inset-x-0 bottom-[58px] z-30 bg-white/95 backdrop-blur-sm border-t border-[#E8E0D4] px-3 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_-4px_16px_rgba(26,23,21,0.08)]">
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E8E0D4] px-3 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_-4px_16px_rgba(26,23,21,0.08)]">
         <div className="min-w-0 leading-tight">
           <div className="font-mono text-[14.5px] font-semibold text-[#221C18] tabular-nums">
             {formatINR(effectiveUnitPrice * safeQty)}
