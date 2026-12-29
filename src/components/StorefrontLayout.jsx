@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck,
   Heart,
@@ -17,14 +17,14 @@ import {
 import { useLanguage } from "../context/LanguageContext";
 import { useStore } from "../context/StoreContext";
 import { formatINR } from "../data/seedData";
-import { AmbientDhoopSmoke } from "./AmbientDhoopSmoke";
+const AmbientDhoopSmoke = lazy(() => import("./AmbientDhoopSmoke").then((m) => ({ default: m.AmbientDhoopSmoke })));
 import { CartDrawer } from "./CartDrawer";
 import { FooterCollectionFacts } from "./FooterCollectionFacts";
-import { GeminiChatWidget } from "./GeminiChatWidget";
+const GeminiChatWidget = lazy(() => import("./GeminiChatWidget").then((m) => ({ default: m.GeminiChatWidget })));
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SmartImage } from "./SmartImage";
 import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge, SubcategoryIcon } from "./SubcategoryIcon";
-import { WelcomeSignInPopup } from "./WelcomeSignInPopup";
+const WelcomeSignInPopup = lazy(() => import("./WelcomeSignInPopup").then((m) => ({ default: m.WelcomeSignInPopup })));
 import { formatCouponBenefit, getActiveCoupons } from "./ui/CouponBadgeStrip";
 import { GlassButton } from "./ui/GlassButton";
 import { GlassInput } from "./ui/GlassInput";
@@ -244,9 +244,26 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     { label: "Exclusive Pooja Products", hint: "Yantras, shankh & brass" },
     { label: "AMMOGH™ Premium Collection", hint: "Collector-grade editions" }
   ];
+  const [deferExtrasReady, setDeferExtrasReady] = useState(false);
+  useEffect(() => {
+    let timerId;
+    let idleId;
+    const enable = () => setDeferExtrasReady(true);
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(enable, { timeout: 1800 });
+    } else {
+      timerId = setTimeout(enable, 1400);
+    }
+    return () => {
+      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId) clearTimeout(timerId);
+    };
+  }, []);
   const megaHighlight = publishedProducts.find((p) => p.isBestSeller) ?? publishedProducts[0];
   return <div className="min-h-screen flex flex-col bg-white text-[#221C18]">
-      <AmbientDhoopSmoke />
+      {deferExtrasReady && <Suspense fallback={null}><AmbientDhoopSmoke /></Suspense>}
       {backendStatus === "error" && <div
     role="alert"
     className="bg-[#FEF3F2] border-b border-[#FECDCA] px-3 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-3 text-[12px] font-body text-[#B23F2D]"
@@ -1007,7 +1024,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
       <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} />
 
       {/* Gemini AI Chatbot Widget — ONLY on Home Page */}
-      {route === "home" && <GeminiChatWidget />}
+      {deferExtrasReady && route === "home" && <Suspense fallback={null}><GeminiChatWidget /></Suspense>}
 
       {
     /* Multi-Column Natural Shankh-Inspired Storefront Footer */
@@ -1257,9 +1274,9 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
             </div>
           </div>
         </div>}
-      <WelcomeSignInPopup
+      {deferExtrasReady && <Suspense fallback={null}><WelcomeSignInPopup
         blocked={Boolean(showPromoModal) || route === "auth" || route.startsWith("admin-")}
-      />
+      /></Suspense>}
     </div>;
 };
 export {

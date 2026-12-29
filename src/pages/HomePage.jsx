@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ConfiguredCouriersRow } from "../components/CourierLogos";
+import { Suspense, lazy, useMemo, useState } from "react";
+const ConfiguredCouriersRow = lazy(() => import("../components/CourierLogos").then((m) => ({ default: m.ConfiguredCouriersRow })));
 import { HeroBrandShowcase } from "../components/HeroBrandShowcase";
 import {
   AuthenticVsTreatedSection,
@@ -11,11 +11,11 @@ import {
   ReviewsCarouselSection,
   TrustMarqueeStrip
 } from "../components/NaturalShankhSections";
-import { HomepageCalculatorsSection } from "../components/HomepageCalculatorsSection";
-import { HeritageSectionBackdrop } from "../components/HeritageSectionBackdrop";
-import { QuickViewModal } from "../components/QuickViewModal";
-import { ShopByPurposeStickArt } from "../components/ShopByPurposeStickArt";
-import { ShopByRashiBanner } from "../components/ShopByRashiBanner";
+const HomepageCalculatorsSection = lazy(() => import("../components/HomepageCalculatorsSection").then((m) => ({ default: m.HomepageCalculatorsSection })));
+const HeritageSectionBackdrop = lazy(() => import("../components/HeritageSectionBackdrop").then((m) => ({ default: m.HeritageSectionBackdrop })));
+const QuickViewModal = lazy(() => import("../components/QuickViewModal").then((m) => ({ default: m.QuickViewModal })));
+const ShopByPurposeStickArt = lazy(() => import("../components/ShopByPurposeStickArt").then((m) => ({ default: m.ShopByPurposeStickArt })));
+const ShopByRashiBanner = lazy(() => import("../components/ShopByRashiBanner").then((m) => ({ default: m.ShopByRashiBanner })));
 import { SmartImage } from "../components/SmartImage";
 import { StorefrontLayout } from "../components/StorefrontLayout";
 import { SubcategoryIcon } from "../components/SubcategoryIcon";
@@ -228,6 +228,9 @@ const HomePage = () => {
                     <img
                       src="/favicon.png"
                       alt="AstroLogical Solutions™"
+                      width="20"
+                      height="20"
+                      decoding="async"
                       className="w-5 h-5 rounded-full object-contain bg-white p-0.5 shrink-0"
                     />
                     <span className="font-label text-[10px] font-bold uppercase tracking-[0.09em]">
@@ -277,11 +280,13 @@ const HomePage = () => {
       {
     /* 2b. Animated Stick-Art "Shop by Purpose" Showcase (Context-matched to live catalog products) */
   }
-      <ShopByPurposeStickArt
-    products={publishedProducts}
-    onSelectCategory={(cat) => navigate("shop", { categoryFilter: cat, subcategoryFilter: "" })}
-    onViewAll={() => navigate("shop", { categoryFilter: "All", subcategoryFilter: "" })}
-  />
+      <Suspense fallback={null}>
+        <ShopByPurposeStickArt
+          products={publishedProducts}
+          onSelectCategory={(cat) => navigate("shop", { categoryFilter: cat, subcategoryFilter: "" })}
+          onViewAll={() => navigate("shop", { categoryFilter: "All", subcategoryFilter: "" })}
+        />
+      </Suspense>
 
       {
     /* 2c. Scheduled Promotional Banners Managed Live in Admin CMS */
@@ -334,11 +339,13 @@ const HomePage = () => {
       {
     /* 2d. Botanical Stick-Art "Shop by Rashi" Banner (Desktop 12-Col / Mobile 3-Col Responsive) */
   }
-      <ShopByRashiBanner
-    products={publishedProducts}
-    onNavigate={(r, opts) => navigate(r, opts)}
-    onOpenProduct={(productId) => navigate("product", { productId })}
-  />
+      <Suspense fallback={null}>
+        <ShopByRashiBanner
+          products={publishedProducts}
+          onNavigate={(r, opts) => navigate(r, opts)}
+          onOpenProduct={(productId) => navigate("product", { productId })}
+        />
+      </Suspense>
 
       {
     /* 3. Exact Screenshot 230220 Italic Gold "Our Collections" Circular Gold-Ring Row */
@@ -372,7 +379,7 @@ const HomePage = () => {
     /* 6. New Arrivals — Distinct Crisp White 4-Column Product Card Grid (Zero Overlap with Best Sellers) */
   }
       {newArrivals.length > 0 && <section aria-labelledby="new-arrivals-heading" className="relative w-full bg-[radial-gradient(ellipse_at_top,#FFFFFF_0%,#FCF8F0_70%,#F8F0E2_100%)] py-12 sm:py-14 border-b border-[#EFE8DC] overflow-hidden">
-          <HeritageSectionBackdrop subtle />
+          <Suspense fallback={null}><HeritageSectionBackdrop subtle /></Suspense>
           <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-7">
             <div className="flex flex-col items-center justify-center text-center gap-2.5">
               <span className="font-label text-[11px] uppercase tracking-[0.14em] text-[#8B4726] font-semibold">
@@ -430,15 +437,17 @@ const HomePage = () => {
   />
 
       {/* Interactive Rudraksha & Numerology Calculators with 2D Stick-Art Comic Dialogues */}
-      <HomepageCalculatorsSection
-        products={publishedProducts}
-        wishlist={wishlist}
-        onOpenProduct={(productId) => navigate("product", { productId })}
-        onQuickView={(prod) => setQuickViewProduct(prod)}
-        onToggleWishlist={(id) => toggleWishlist(id)}
-        onAddToCart={(id) => addToCart(id)}
-        navigate={navigate}
-      />
+      <Suspense fallback={null}>
+        <HomepageCalculatorsSection
+          products={publishedProducts}
+          wishlist={wishlist}
+          onOpenProduct={(productId) => navigate("product", { productId })}
+          onQuickView={(prod) => setQuickViewProduct(prod)}
+          onToggleWishlist={(id) => toggleWishlist(id)}
+          onAddToCart={(id) => addToCart(id)}
+          navigate={navigate}
+        />
+      </Suspense>
 
       {
     /* 6. Featured Curated Groups (PRD R06 4 Image-Led Tiles) */
@@ -650,7 +659,7 @@ const HomePage = () => {
     /* 10. Why Choose AstroLogical Solutions™ + Founder Story */
   }
       <section className="relative w-full bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FAF4E9_68%,#F5ECDD_100%)] border-t border-[#E6DAC7] overflow-hidden">
-        <HeritageSectionBackdrop subtle />
+        <Suspense fallback={null}><HeritageSectionBackdrop subtle /></Suspense>
         <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-9">
         <div className="flex flex-col items-center text-center gap-3 border-b border-[#E8E0D4] pb-5">
           <div>
@@ -662,7 +671,7 @@ const HomePage = () => {
               AstroLogical Solutions™
             </h2>
           </div>
-          <ConfiguredCouriersRow label="Delivery Partners" />
+          <Suspense fallback={null}><ConfiguredCouriersRow label="Delivery Partners" /></Suspense>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
@@ -797,10 +806,14 @@ const HomePage = () => {
         </div>
       </section>
 
-      <QuickViewModal
-    product={quickViewProduct}
-    onClose={() => setQuickViewProduct(null)}
-  />
+      {quickViewProduct && (
+        <Suspense fallback={null}>
+          <QuickViewModal
+            product={quickViewProduct}
+            onClose={() => setQuickViewProduct(null)}
+          />
+        </Suspense>
+      )}
     </StorefrontLayout>;
 };
 export {
