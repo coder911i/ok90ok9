@@ -1,0 +1,1124 @@
+import { useEffect, useMemo, useState } from "react";
+import { ConfiguredCouriersRow, CourierLogo, detectCourierKey } from "../components/CourierLogos";
+import { SmartImage } from "../components/SmartImage";
+import { StorefrontLayout } from "../components/StorefrontLayout";
+import { formatCouponBenefit, getActiveCoupons } from "../components/ui/CouponBadgeStrip";
+import { GlassButton } from "../components/ui/GlassButton";
+import { GlassInput, GlassSelect } from "../components/ui/GlassInput";
+import { useStore } from "../context/StoreContext";
+import { formatINR } from "../data/seedData";
+import { apiClient, calculateGstBreakdown, setInMemoryAuthToken } from "../services/apiClient";
+function submitPayuHostedForm(action, params) {
+  if (!action || !action.startsWith("https://")) return false;
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = action;
+  form.style.display = "none";
+  for (const [k, v] of Object.entries(params)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = k;
+    input.value = String(v ?? "");
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  return true;
+}
+const INDIAN_STATES = [
+  { name: "Uttar Pradesh", code: "UP" },
+  { name: "Delhi", code: "DL" },
+  { name: "Maharashtra", code: "MH" },
+  { name: "Karnataka", code: "KA" },
+  { name: "Tamil Nadu", code: "TN" },
+  { name: "Telangana", code: "TS" },
+  { name: "Gujarat", code: "GJ" },
+  { name: "Rajasthan", code: "RJ" },
+  { name: "West Bengal", code: "WB" },
+  { name: "Haryana", code: "HR" },
+  { name: "Punjab", code: "PB" },
+  { name: "Uttarakhand", code: "UK" },
+  { name: "Kerala", code: "KL" },
+  { name: "Madhya Pradesh", code: "MP" },
+  { name: "Bihar", code: "BR" },
+  { name: "Assam", code: "AS" }
+];
+const CartCheckoutPage = () => {
+  const {
+    cart,
+    buyNowItem,
+    clearBuyNow,
+    products,
+    coupons,
+    addresses,
+    profile,
+    settings,
+    shippingRules,
+    updateCartQuantity,
+    setCartQuantityDirect,
+    removeFromCart,
+    verifyPinCode,
+    verifyPinCodeRemote,
+    validateCouponRemote,
+    downloadOrderInvoice,
+    placeOrder,
+    retryOrderPayment,
+    getOrderKey,
+    signInWithGoogle,
+    signInWithOtp,
+    navigate
+  } = useStore();
+  const [useBuyNowMode, setUseBuyNowMode] = useState(Boolean(buyNowItem));
+  useEffect(() => {
+    setUseBuyNowMode(Boolean(buyNowItem));
+  }, [buyNowItem]);
+  const activeCartLines = useBuyNowMode && buyNowItem ? [buyNowItem] : cart;
+  const items = useMemo(
+    () => activeCartLines.map((item) => {
+      const prod = products.find((p) => p.id === item.productId);
+      return prod ? { item, prod } : null;
+    }).filter(Boolean),
+    [activeCartLines, products]
+  );
+  const subtotal = items.reduce((sum, x) => sum + x.item.unitPrice * x.item.quantity, 0);
+  const mrpTotal = items.reduce((sum, x) => sum + Math.max(x.item.unitMrp, x.item.unitPrice) * x.item.quantity, 0);
+  const mrpSavings = Math.max(0, mrpTotal - subtotal);
+  const freeShipThreshold = shippingRules.freeShippingThreshold || 0;
+  const freeShipRemaining = Math.max(0, freeShipThreshold - subtotal);
+  const freeShipProgress = freeShipThreshold > 0 ? Math.min(100, Math.round(subtotal / freeShipThreshold * 100)) : 100;
+  const availableCoupons = useMemo(() => getActiveCoupons(coupons), [coupons]);
+  const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const [customerName, setCustomerName] = useState(profile.fullName || "");
+  const [customerPhone, setCustomerPhone] = useState(profile.phone || "");
+  const [customerEmail, setCustomerEmail] = useState(profile.email || "");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpChallengeId, setOtpChallengeId] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpVerified, setOtpVerified] = useState(profile.isSignedIn);
+  const [otpMessage, setOtpMessage] = useState(null);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  useEffect(() => {
+    setIdempotencyKey(`ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  }, [activeCartLines.length, subtotal]);
+  useEffect(() => {
+    if (profile.isSignedIn) {
+      setOtpVerified(true);
+      if (profile.fullName) setCustomerName(profile.fullName);
+      if (profile.phone) setCustomerPhone(profile.phone);
+      if (profile.email) setCustomerEmail(profile.email);
+    }
+  }, [profile]);
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const t = setTimeout(() => setResendTimer((r) => Math.max(0, r - 1)), 1e3);
+    return () => clearTimeout(t);
+  }, [resendTimer]);
+  const [street, setStreet] = useState(defaultAddress?.street || "28 Shastri Nagar, Near Shiv Chowk");
+  const [city, setCity] = useState(defaultAddress?.city || "New Delhi");
+  const [stateName, setStateName] = useState(defaultAddress?.state || "Delhi");
+  const [stateCode, setStateCode] = useState(defaultAddress?.stateCode || "DL");
+  const [pincode, setPincode] = useState(defaultAddress?.pincode || "110001");
+  const [pinLoading, setPinLoading] = useState(true);
+  const [pinResult, setPinResult] = useState({
+    pincode: defaultAddress?.pincode || "110001",
+    serviceable: false,
+    apiError: false,
+    pending: true,
+    city: defaultAddress?.city || "",
+    state: defaultAddress?.state || "",
+    stateCode: defaultAddress?.stateCode || "",
+    estimatedDays: 0,
+    estimatedDateLabel: "",
+    originalFare: 0,
+    roundedFare: 0,
+    shippingFee: 0,
+    roundingSource: "pending",
+    codAvailable: false,
+    codFee: shippingRules.codCharge,
+    courierName: "",
+    dispatchSla: "Checking shipping rate...",
+    message: "Checking delivery availability & shipping cost..."
+  });
+  const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
+  const [billingAddress, setBillingAddress] = useState("");
+  useEffect(() => {
+    let active = true;
+    const clean = pincode.replace(/\D/g, "");
+    if (clean.length === 6) {
+      setPinLoading(true);
+      void verifyPinCodeRemote(clean, subtotal).then((remoteRes) => {
+        if (!active) return;
+        setPinResult(remoteRes);
+        setPinLoading(false);
+      });
+    } else {
+      setPinLoading(false);
+      setPinResult(verifyPinCode(clean, subtotal));
+    }
+    return () => {
+      active = false;
+    };
+  }, [subtotal]);
+  const handleCheckPin = async (value) => {
+    const clean = (value ?? pincode).replace(/\D/g, "").slice(0, 6);
+    setPincode(clean);
+    if (clean.length !== 6) {
+      setPinLoading(false);
+      setPinResult(verifyPinCode(clean, subtotal));
+      return;
+    }
+    setPinLoading(true);
+    const remoteRes = await verifyPinCodeRemote(clean, subtotal, paymentMethod === "COD");
+    setPinResult(remoteRes);
+    setPinLoading(false);
+    if (remoteRes.serviceable) {
+      setCity(remoteRes.city);
+      setStateName(remoteRes.state);
+      setStateCode(remoteRes.stateCode);
+    }
+  };
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCode, setAppliedCode] = useState(null);
+  const [couponError, setCouponError] = useState(null);
+  const activeCoupon = appliedCode ? coupons.find(
+    (c) => c.active && c.code.toUpperCase() === appliedCode.toUpperCase() && subtotal >= c.minOrderValue && c.redemptions < c.usageLimit
+  ) : void 0;
+  const couponDiscount = activeCoupon ? activeCoupon.type === "free_shipping" ? 0 : activeCoupon.type === "fixed" ? activeCoupon.fixedAmount ?? 0 : Math.round(subtotal * activeCoupon.discountPercent / 100) : 0;
+  const googleFirstDiscount = profile.authProvider === "Google OAuth" && profile.googleFirstDiscountEligible ? Math.round((subtotal - couponDiscount) * 0.05) : 0;
+  const shippingFee = activeCoupon?.type === "free_shipping" ? 0 : pinResult.serviceable ? pinResult.shippingFee : 0;
+  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const codFee = paymentMethod === "COD" && pinResult.codAvailable ? pinResult.codFee : 0;
+  const totalPayable = Math.max(0, subtotal - couponDiscount - googleFirstDiscount + shippingFee + codFee);
+  const gst = calculateGstBreakdown(totalPayable, stateCode || "UP", settings.defaultGstPercent);
+  const [simulateFailure, setSimulateFailure] = useState(false);
+  const [checkoutError, setCheckoutError] = useState(null);
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [failedOrder, setFailedOrder] = useState(null);
+  const [retryMethod, setRetryMethod] = useState("UPI");
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const handleApplyCoupon = async (explicitCode) => {
+    const code = (explicitCode ?? couponInput).trim().toUpperCase();
+    if (!code) return;
+    if (explicitCode) setCouponInput(code);
+    const remote = await validateCouponRemote(code, subtotal, customerPhone, customerEmail);
+    if (!remote.valid) {
+      setCouponError(remote.message || "Invalid or ineligible coupon code.");
+      setAppliedCode(null);
+      return;
+    }
+    setCouponError(null);
+    setAppliedCode(remote.coupon?.code || code);
+  };
+  const handleSendOtp = async () => {
+    const digits = customerPhone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setOtpMessage("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    setOtpMessage("Sending verification OTP...");
+    const res = await apiClient.sendOtp({ phone: customerPhone.trim() });
+    if (!res.ok || !res.data) {
+      setOtpMessage(res.message || "Unable to send OTP right now.");
+      return;
+    }
+    setOtpChallengeId(res.data.challengeId);
+    setOtpSent(true);
+    setResendTimer(30);
+    setOtpMessage(
+      res.data.delivery === "preview" && res.data.devOtp ? `SMS gateway in preview mode. Use verification code: ${res.data.devOtp}` : "6-digit OTP sent to your mobile number."
+    );
+  };
+  const handleVerifyOtp = async () => {
+    const cleanOtp = otpCode.replace(/\D/g, "");
+    if (cleanOtp.length !== 6) {
+      setOtpMessage("Enter the 6-digit OTP sent to your mobile.");
+      return;
+    }
+    const res = await apiClient.verifyOtp({
+      challengeId: otpChallengeId || void 0,
+      target: customerPhone.trim(),
+      otp: cleanOtp,
+      fullName: customerName.trim(),
+      email: customerEmail.trim()
+    });
+    if (!res.ok || !res.data) {
+      setOtpMessage(res.message || "Incorrect or expired OTP code.");
+      return;
+    }
+    setInMemoryAuthToken(res.data.token);
+    setOtpVerified(true);
+    setOtpMessage("Mobile verified via OTP. You may proceed seamlessly.");
+    signInWithOtp(res.data.phone || customerPhone, res.data.fullName || customerName);
+  };
+  const handleSelectSavedAddress = async (addrId) => {
+    const addr = addresses.find((a) => a.id === addrId);
+    if (!addr) return;
+    setStreet(addr.street);
+    setCity(addr.city);
+    setStateName(addr.state);
+    setStateCode(addr.stateCode);
+    setPincode(addr.pincode);
+    setPinLoading(true);
+    const remote = await verifyPinCodeRemote(addr.pincode, subtotal, paymentMethod === "COD");
+    setPinResult(remote);
+    setPinLoading(false);
+  };
+  const handleCheckout = async () => {
+    if (isPlacing) return;
+    setCheckoutError(null);
+    if (pinLoading) {
+      setCheckoutError("Please wait while we verify shipping cost and PIN code availability.");
+      return;
+    }
+    if (!customerName.trim() || !customerPhone.trim() || !customerEmail.trim()) {
+      setCheckoutError("Please complete your name, mobile number, and email address.");
+      return;
+    }
+    if (!otpVerified) {
+      setCheckoutError("Please verify your mobile OTP (or sign in via Google) before placing the order.");
+      return;
+    }
+    if (!street.trim() || !city.trim() || !pinResult.serviceable) {
+      setCheckoutError(pinResult.serviceable ? "Please enter your complete delivery street address." : pinResult.message);
+      return;
+    }
+    if (paymentMethod === "COD" && !pinResult.codAvailable) {
+      setCheckoutError(`COD unavailable for PIN ${pincode} or order values above ${formatINR(shippingRules.codMaxOrderValue)}.`);
+      return;
+    }
+    setIsPlacing(true);
+    const shippingFull = `${street.trim()}, ${city.trim()}, ${stateName} (${stateCode}) - ${pincode}`;
+    const billingFull = billingSameAsShipping ? shippingFull : billingAddress.trim() || shippingFull;
+    const result = await placeOrder({
+      idempotencyKey,
+      customerName,
+      customerPhone,
+      customerEmail,
+      shippingAddressText: shippingFull,
+      billingAddressText: billingFull,
+      city,
+      state: stateName,
+      stateCode,
+      pincode,
+      paymentMethod,
+      couponCode: activeCoupon?.code,
+      applyGoogleDiscount: googleFirstDiscount > 0,
+      simulatePaymentFailure: simulateFailure,
+      useBuyNowOnly: useBuyNowMode && Boolean(buyNowItem)
+    });
+    setIsPlacing(false);
+    if (!result.ok) {
+      if (result.paymentFailedOrder) {
+        setFailedOrder(result.paymentFailedOrder);
+      }
+      setCheckoutError(result.error || "Unable to process order.");
+      return;
+    }
+    if (result.order) {
+      if (result.order.paymentMethod !== "COD" && result.order.paymentStatus === "Pending Payment") {
+        const payuRes = await apiClient.initiatePayU(
+          {
+            orderId: result.order.id,
+            amount: result.order.amount,
+            productinfo: result.order.productName,
+            firstname: result.order.customerName,
+            email: result.order.customerEmail,
+            phone: result.order.customerPhone
+          },
+          getOrderKey(result.order.id) || idempotencyKey
+        );
+        if (payuRes.ok && payuRes.data?.configured && payuRes.data.action && payuRes.data.params) {
+          if (submitPayuHostedForm(payuRes.data.action, payuRes.data.params)) {
+            return;
+          }
+        }
+      }
+      setFailedOrder(null);
+      setConfirmedOrder(result.order);
+      setIdempotencyKey(`ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    }
+  };
+  const handleRetryPayment = async () => {
+    if (!failedOrder) return;
+    setIsPlacing(true);
+    if (retryMethod !== "COD") {
+      const payuRes = await apiClient.initiatePayU(
+        {
+          orderId: failedOrder.id,
+          amount: failedOrder.amount,
+          productinfo: failedOrder.productName,
+          firstname: failedOrder.customerName,
+          email: failedOrder.customerEmail,
+          phone: failedOrder.customerPhone
+        },
+        getOrderKey(failedOrder.id)
+      );
+      if (payuRes.ok && payuRes.data?.configured && payuRes.data.action && payuRes.data.params) {
+        if (submitPayuHostedForm(payuRes.data.action, payuRes.data.params)) {
+          return;
+        }
+      }
+    }
+    const retried = await retryOrderPayment(failedOrder.id, retryMethod);
+    setIsPlacing(false);
+    if (retried) {
+      setFailedOrder(null);
+      setCheckoutError(null);
+      setConfirmedOrder(retried);
+    }
+  };
+  if (confirmedOrder) {
+    return <StorefrontLayout>
+        <main className="flex-1 max-w-[920px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-8 md:py-10 flex flex-col gap-6">
+          <section className="glass-card-elevated rounded-2xl p-6 sm:p-8 flex flex-col gap-6">
+            <div className="text-center flex flex-col items-center gap-2">
+              <span className="w-14 h-14 rounded-full bg-success/15 text-success flex items-center justify-center">
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  verified
+                </span>
+              </span>
+              <span className="font-mono text-mono-md text-light-primary tabular-nums">
+                Order {confirmedOrder.id} · {confirmedOrder.status}
+              </span>
+              <h1 className="font-display text-display-md-mobile text-light-on-surface">
+                Thank You, {confirmedOrder.customerName}
+              </h1>
+              <p className="font-body text-body-md text-light-on-surface-variant max-w-xl">
+                Confirmation &amp; automated GST Tax Invoice queued for dispatch via {confirmedOrder.courierName}. Payment:{" "}
+                <strong>{confirmedOrder.paymentMethod}</strong> ({confirmedOrder.paymentStatus}).
+              </p>
+            </div>
+
+            {
+      /* Line Item Consistency Check Summary */
+    }
+            <div className="glass-subtle rounded-xl p-5 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant/60 pb-2">
+                <span className="font-label text-label-sm text-light-primary uppercase">Confirmed Items</span>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant">
+                  TXN: {confirmedOrder.transactionId}
+                </span>
+              </div>
+              {confirmedOrder.items.map((line) => <div key={line.sku} className="flex items-center justify-between gap-4 py-1.5 border-b border-light-outline-variant/40 last:border-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <SmartImage imageKey={line.imageKey} alt={line.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-title text-title-md text-light-on-surface truncate">
+                        {line.name} — {line.variantLabel}
+                      </p>
+                      <p className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                        SKU: {line.sku} · Qty: {line.quantity} · Unit: {formatINR(line.unitPrice)}
+                        {line.customNotes ? ` · ${line.customNotes}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-mono-md tabular-nums shrink-0 font-semibold">
+                    {formatINR(line.unitPrice * line.quantity)}
+                  </span>
+                </div>)}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-light-outline-variant/60 font-body text-body-md">
+                <div>
+                  <span className="font-label text-label-sm text-light-on-surface-variant">Deliver To</span>
+                  <p className="text-light-on-surface mt-0.5">{confirmedOrder.shippingAddressText}</p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex justify-between">
+                    <span className="text-light-on-surface-variant">Subtotal</span>
+                    <span className="font-mono tabular-nums">{formatINR(confirmedOrder.subtotal)}</span>
+                  </div>
+                  {confirmedOrder.couponDiscount > 0 && <div className="flex justify-between text-success">
+                      <span>Coupon ({confirmedOrder.couponCode})</span>
+                      <span className="font-mono tabular-nums">-{formatINR(confirmedOrder.couponDiscount)}</span>
+                    </div>}
+                  {confirmedOrder.firstSignInDiscount > 0 && <div className="flex justify-between text-success">
+                      <span>Google 5% First Sign-in Discount</span>
+                      <span className="font-mono tabular-nums">-{formatINR(confirmedOrder.firstSignInDiscount)}</span>
+                    </div>}
+                  <div className="flex justify-between text-light-on-surface-variant">
+                    <span>
+                      {confirmedOrder.igstAmount > 0 ? `IGST (Included @ ${settings.defaultGstPercent}%)` : `CGST + SGST (Included)`}
+                    </span>
+                    <span className="font-mono tabular-nums">{formatINR(confirmedOrder.gstAmount)}</span>
+                  </div>
+                  <div className="flex justify-between font-title text-title-md pt-1 border-t border-light-outline-variant/60">
+                    <span>Total Payable</span>
+                    <span className="font-mono tabular-nums">{formatINR(confirmedOrder.amount)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <GlassButton variant="primary" size="md" onClick={() => void downloadOrderInvoice(confirmedOrder.id)}>
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  download
+                </span>
+                Download GST Invoice PDF
+              </GlassButton>
+              <GlassButton variant="outline" size="md" onClick={() => setShowInvoiceModal(true)}>
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  receipt_long
+                </span>
+                Preview Invoice
+              </GlassButton>
+              <GlassButton variant="secondary" size="md" onClick={() => navigate("payment-status", { orderId: confirmedOrder.id })}>
+                Payment Receipt View
+              </GlassButton>
+              <GlassButton variant="secondary" size="md" onClick={() => navigate("orders")}>
+                Track in My Orders
+              </GlassButton>
+              <GlassButton variant="secondary" size="md" onClick={() => navigate("shop")}>
+                Continue Shopping
+              </GlassButton>
+            </div>
+          </section>
+
+          {
+      /* Printable GST Tax Invoice Modal */
+    }
+          {showInvoiceModal && <div className="fixed inset-0 z-50 bg-space-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true">
+              <div className="w-full max-w-2xl glass-modal rounded-2xl p-6 md:p-8 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-start justify-between border-b border-light-outline-variant/60 pb-4">
+                  <div>
+                    <span className="font-label text-label-sm text-light-primary uppercase">GST Tax Invoice</span>
+                    <h2 className="font-headline text-headline-md text-light-on-surface mt-0.5">{settings.businessLegalName}</h2>
+                    <p className="font-mono text-mono-sm text-light-on-surface-variant">
+                      {settings.gstin.trim() ? `GSTIN: ${settings.gstin.trim()} · ` : ""}{settings.dispatchAddress}
+                    </p>
+                  </div>
+                  <GlassButton
+      variant="secondary"
+      size="icon"
+      onClick={() => setShowInvoiceModal(false)}
+      aria-label="Close invoice"
+    >
+                    <span className="material-symbols-outlined text-title-md">close</span>
+                  </GlassButton>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-body-md">
+                  <div>
+                    <span className="font-label text-label-sm text-light-on-surface-variant">Invoice &amp; Order</span>
+                    <p className="font-mono text-mono-md tabular-nums">INV-{confirmedOrder.id.replace("#", "")}</p>
+                    <p className="font-body text-light-on-surface-variant">Date: {confirmedOrder.placedDate}</p>
+                  </div>
+                  <div>
+                    <span className="font-label text-label-sm text-light-on-surface-variant">Billed / Shipped To</span>
+                    <p className="font-title text-title-md">{confirmedOrder.customerName}</p>
+                    <p className="text-light-on-surface-variant">{confirmedOrder.shippingAddressText}</p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto -mx-2 px-2">
+                  <table className="min-w-[480px] w-full text-left border-collapse border-y border-light-outline-variant/60 text-body-md">
+                    <thead>
+                      <tr className="border-b border-light-outline-variant/60 font-label text-label-sm text-light-on-surface-variant">
+                        <th className="py-2">Item &amp; SKU</th>
+                        <th className="py-2 text-right">Qty</th>
+                        <th className="py-2 text-right">Rate</th>
+                        <th className="py-2 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {confirmedOrder.items.map((line) => <tr key={line.sku} className="border-b border-light-outline-variant/40">
+                          <td className="py-2.5">
+                            <div className="font-title text-title-md">{line.name} ({line.variantLabel})</div>
+                            <div className="font-mono text-mono-sm text-light-on-surface-variant">SKU: {line.sku} · HSN 7103</div>
+                          </td>
+                          <td className="py-2.5 text-right font-mono tabular-nums">{line.quantity}</td>
+                          <td className="py-2.5 text-right font-mono tabular-nums">{formatINR(line.unitPrice)}</td>
+                          <td className="py-2.5 text-right font-mono tabular-nums">{formatINR(line.unitPrice * line.quantity)}</td>
+                        </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex flex-col gap-1 text-body-md ml-auto w-full sm:w-72">
+                  {confirmedOrder.cgstAmount > 0 ? <>
+                      <div className="flex justify-between">
+                        <span>CGST (1.5%)</span>
+                        <span className="font-mono tabular-nums">{formatINR(confirmedOrder.cgstAmount)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>SGST (1.5%)</span>
+                        <span className="font-mono tabular-nums">{formatINR(confirmedOrder.sgstAmount)}</span>
+                      </div>
+                    </> : <div className="flex justify-between">
+                      <span>IGST (3% Place-of-Supply)</span>
+                      <span className="font-mono tabular-nums">{formatINR(confirmedOrder.igstAmount)}</span>
+                    </div>}
+                  <div className="flex justify-between font-title text-title-md border-t border-light-outline-variant/60 pt-2">
+                    <span>Grand Total</span>
+                    <span className="font-mono tabular-nums">{formatINR(confirmedOrder.amount)}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-end gap-3 pt-2">
+                  <GlassButton variant="outline" size="md" onClick={() => window.print()}>
+                    Print Slip
+                  </GlassButton>
+                  <GlassButton variant="primary" size="md" onClick={() => void downloadOrderInvoice(confirmedOrder.id)}>
+                    Download Official PDF Invoice
+                  </GlassButton>
+                </div>
+              </div>
+            </div>}
+        </main>
+      </StorefrontLayout>;
+  }
+  return <StorefrontLayout>
+      <main className="flex-1 max-w-[1280px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-8 md:py-10 flex flex-col gap-6 md:gap-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Guest &amp; Authenticated Checkout</span>
+            <h1 className="font-display text-display-md-mobile md:text-display-md text-light-on-surface mt-1">
+              {useBuyNowMode && buyNowItem ? "Express Buy Now Checkout" : "Your Sacred Bag & Checkout"}
+            </h1>
+          </div>
+          {buyNowItem && <div className="flex flex-wrap items-center gap-2 rounded-full border border-light-primary/50 bg-light-primary-container/80 backdrop-blur-md px-4 py-1.5">
+              <span className="font-label text-label-sm text-light-on-primary-container tabular-nums">
+                Buy Now mode active (existing cart preserved: {cart.length} items)
+              </span>
+              <button
+    type="button"
+    onClick={() => {
+      clearBuyNow();
+      setUseBuyNowMode(false);
+    }}
+    className="font-label text-label-sm text-light-primary underline cursor-pointer"
+  >
+                Switch to Full Bag
+              </button>
+            </div>}
+        </div>
+
+        {
+    /* Held Payment Failure Retry Card */
+  }
+        {failedOrder && <section className="glass-card rounded-2xl border-2 border-error/70 bg-error/5 p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="font-label text-label-sm text-error uppercase">Payment Interrupted — Order Held Securely</span>
+                <h2 className="font-headline text-headline-md text-light-on-surface mt-0.5 tabular-nums">
+                  Retry Payment for {failedOrder.id} ({formatINR(failedOrder.amount)})
+                </h2>
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Your bag and details are preserved. Pick a payment method below to complete payment without creating a duplicate order.
+                </p>
+              </div>
+              <span className="font-mono text-mono-md text-error tabular-nums">Held · 15:00 window</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {["UPI", "Card", "NetBanking", "COD"].map((m) => <GlassButton
+    key={m}
+    size="sm"
+    variant={retryMethod === m ? "primary" : "secondary"}
+    onClick={() => setRetryMethod(m)}
+  >
+                  {m === "COD" ? "Cash on Delivery" : m}
+                </GlassButton>)}
+              <GlassButton variant="primary" size="md" onClick={handleRetryPayment} className="sm:ml-auto">
+                Retry Payment Now
+              </GlassButton>
+            </div>
+          </section>}
+
+        {items.length === 0 ? <div className="glass-card rounded-2xl p-10 sm:p-12 flex flex-col items-center text-center gap-4">
+            <h2 className="font-headline text-headline-md">Your Bag is Empty</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant max-w-md">
+              Explore Nepal Rudraksh beads, untreated Jyotish Sapphires, Crystal bracelets, and consecrated Yantras.
+            </p>
+            <GlassButton variant="primary" size="lg" onClick={() => navigate("shop")}>
+              Explore Shop
+            </GlassButton>
+          </div> : <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            {
+    /* Left Column: Cart Lines + Guest/OTP + Address + Payment Method */
+  }
+            <div className="lg:col-span-8 flex flex-col gap-6 min-w-0">
+              {
+    /* Free Shipping Progress Bar (driven strictly by real DB shippingRules) */
+  }
+              {freeShipThreshold > 0 && <div className="bg-[#FDFBF5] border border-[#E8E0D4] px-4 py-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 text-[12px] font-label">
+                    <span className="text-[#221C18]">
+                      {freeShipRemaining > 0 ? <>
+                          Add <strong className="font-mono text-[#8B4726] tabular-nums">{formatINR(freeShipRemaining)}</strong> more for <strong>Free Insured Shipping</strong>
+                        </> : <span className="text-[#5A8759] font-semibold">You have unlocked Free Insured Shipping</span>}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#625B54] tabular-nums shrink-0">{freeShipProgress}%</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#E8E0D4] overflow-hidden">
+                    <div
+    className={`h-full transition-all duration-300 ${freeShipRemaining === 0 ? "bg-[#5A8759]" : "bg-[#8B4726]"}`}
+    style={{ width: `${freeShipProgress}%` }}
+  />
+                  </div>
+                </div>}
+
+              {
+    /* Line Items */
+  }
+              <section className="flex flex-col gap-3">
+                {items.map(({ item, prod }) => {
+    const variant = prod.variants.find((v) => v.id === item.variantId);
+    const maxStock = Math.min(prod.maxQty || 10, variant?.stock ?? prod.stock);
+    return <article
+      key={item.lineId}
+      className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+    >
+                      <SmartImage
+      imageKey={item.imageKey}
+      alt={`${prod.name} ${item.variantLabel}`}
+      className="w-20 h-20 rounded-xl object-cover shrink-0 cursor-pointer border border-white/70"
+    />
+                      <div className="flex-1 min-w-0">
+                        <button
+      type="button"
+      onClick={() => navigate("product", { productId: prod.id })}
+      className="font-title text-title-md text-light-on-surface hover:text-light-primary text-left cursor-pointer"
+    >
+                          {prod.name}
+                        </button>
+                        <p className="font-body text-body-md text-light-on-surface-variant">
+                          Variant: <strong>{item.variantLabel}</strong> · SKU:{" "}
+                          <span className="font-mono text-mono-sm text-light-primary">{item.sku}</span>
+                        </p>
+                        <p className="font-mono text-mono-sm text-light-on-surface-variant mt-0.5 tabular-nums">
+                          Unit: {formatINR(item.unitPrice)}
+                          {item.unitMrp > item.unitPrice && <span className="line-through ml-2">{formatINR(item.unitMrp)}</span>}
+                          {item.energizeRequested && " · Free Blessing Included"}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3">
+                        {!useBuyNowMode && <div className="inline-flex items-center glass-subtle rounded-full p-0.5">
+                            <button
+      type="button"
+      onClick={() => updateCartQuantity(item.lineId, -1)}
+      aria-label="Decrease quantity"
+      className="w-8 h-8 rounded-full font-mono text-mono-md hover:bg-white/80 cursor-pointer"
+    >
+                              -
+                            </button>
+                            <input
+      type="number"
+      min={prod.minQty || 1}
+      max={maxStock}
+      value={item.quantity}
+      onChange={(e) => setCartQuantityDirect(item.lineId, Number(e.target.value) || 1)}
+      aria-label="Direct quantity"
+      className="w-11 text-center font-mono text-mono-md tabular-nums bg-transparent focus:outline-none"
+    />
+                            <button
+      type="button"
+      onClick={() => updateCartQuantity(item.lineId, 1)}
+      aria-label="Increase quantity"
+      className="w-8 h-8 rounded-full font-mono text-mono-md hover:bg-white/80 cursor-pointer"
+    >
+                              +
+                            </button>
+                          </div>}
+                        {useBuyNowMode && <span className="font-mono text-mono-md tabular-nums px-3 py-1 glass-subtle rounded-full">
+                            Qty: {item.quantity}
+                          </span>}
+                        <span className="font-mono text-mono-md tabular-nums min-w-[82px] text-right font-semibold">
+                          {formatINR(item.unitPrice * item.quantity)}
+                        </span>
+                        {!useBuyNowMode && <GlassButton
+      variant="ghost"
+      size="icon"
+      onClick={() => removeFromCart(item.lineId)}
+      aria-label="Remove item"
+      className="hover:!text-error"
+    >
+                            <span className="material-symbols-outlined text-title-md">delete_outline</span>
+                          </GlassButton>}
+                      </div>
+                    </article>;
+  })}
+              </section>
+
+              {
+    /* Step 1: Customer Identity & Google 5% / Mobile OTP */
+  }
+              <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant/60 pb-3">
+                  <div>
+                    <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 1 · Guest or Signed-In</span>
+                    <h2 className="font-headline text-headline-md text-light-on-surface">Customer Details &amp; OTP</h2>
+                  </div>
+                  {profile.authProvider !== "Google OAuth" ? <GlassButton
+    variant="outline"
+    size="sm"
+    onClick={async () => {
+      const res = await signInWithGoogle();
+      if (!res.ok && res.message) {
+        setCheckoutError(res.message);
+      }
+    }}
+  >
+                      Sign in with Google · 5% First Offer
+                    </GlassButton> : <span className="rounded-full bg-success/15 border border-success/25 text-success px-3 py-1 font-label text-label-sm">
+                      Google OAuth Signed In {profile.googleFirstDiscountEligible ? "· 5% Discount Active" : ""}
+                    </span>}
+                </div>
+
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Account creation is never mandatory — complete your order seamlessly as a guest after quick mobile OTP verification.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <GlassInput
+    label="Full Name *"
+    type="text"
+    value={customerName}
+    onChange={(e) => setCustomerName(e.target.value)}
+    placeholder="e.g. Aarav Kulkarni"
+  />
+                  <GlassInput
+    label="Email Address (for GST Invoice) *"
+    type="email"
+    value={customerEmail}
+    onChange={(e) => setCustomerEmail(e.target.value)}
+    placeholder="name@example.com"
+  />
+                </div>
+
+                <div className="glass-subtle rounded-xl p-4 flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                    <GlassInput
+    label="Mobile Number (10-digit India) *"
+    type="tel"
+    value={customerPhone}
+    onChange={(e) => {
+      setCustomerPhone(e.target.value);
+      setOtpVerified(false);
+    }}
+    placeholder="+91 98765 43210"
+    containerClassName="flex-1"
+    className="font-mono"
+  />
+                    {!otpVerified && <GlassButton
+    variant="outline"
+    size="md"
+    disabled={resendTimer > 0}
+    onClick={handleSendOtp}
+  >
+                        {resendTimer > 0 ? `Resend in ${resendTimer}s` : otpSent ? "Resend OTP" : "Send OTP"}
+                      </GlassButton>}
+                    {otpVerified && <span className="rounded-full bg-success/15 border border-success/25 text-success px-4 py-2 font-label text-label-sm whitespace-nowrap">
+                        OTP Verified
+                      </span>}
+                  </div>
+
+                  {otpSent && !otpVerified && <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                      <GlassInput
+    type="text"
+    maxLength={6}
+    value={otpCode}
+    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+    placeholder="Enter 6-digit OTP"
+    containerClassName="flex-1 sm:w-52 sm:flex-none"
+    className="font-mono tracking-widest"
+  />
+                      <GlassButton variant="primary" size="md" onClick={() => void handleVerifyOtp()}>
+                        Verify OTP
+                      </GlassButton>
+                    </div>}
+                  {otpMessage && <p className={`font-body text-body-md ${otpVerified ? "text-success" : "text-light-on-surface-variant"}`}>
+                      {otpMessage}
+                    </p>}
+                </div>
+              </section>
+
+              {
+    /* Step 2: Shipping & Billing + 6-digit PIN Check */
+  }
+              <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant/60 pb-3">
+                  <div>
+                    <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 2 · Insured Delivery</span>
+                    <h2 className="font-headline text-headline-md text-light-on-surface">Shipping &amp; Billing Address</h2>
+                  </div>
+                  {addresses.length > 0 && <div className="flex flex-wrap gap-2">
+                      {addresses.map((addr) => <GlassButton
+    key={addr.id}
+    size="xs"
+    variant={pincode === addr.pincode && street === addr.street ? "primary" : "secondary"}
+    onClick={() => handleSelectSavedAddress(addr.id)}
+  >
+                          Use {addr.label} ({addr.pincode})
+                        </GlassButton>)}
+                    </div>}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+                  <div className="sm:col-span-5 flex flex-col gap-1.5">
+                    <span className="font-label text-label-sm text-light-on-surface">6-Digit Delivery PIN Code *</span>
+                    <div className="flex gap-2">
+                      <GlassInput
+    type="text"
+    maxLength={6}
+    value={pincode}
+    onChange={(e) => handleCheckPin(e.target.value)}
+    placeholder="e.g. 110001"
+    containerClassName="flex-1"
+    className="font-mono tabular-nums"
+  />
+                      <GlassButton variant="outline" size="md" rounded="xl" onClick={() => handleCheckPin(pincode)}>
+                        Check
+                      </GlassButton>
+                    </div>
+                  </div>
+                  <GlassInput
+    label="City *"
+    type="text"
+    value={city}
+    onChange={(e) => setCity(e.target.value)}
+    containerClassName="sm:col-span-4"
+  />
+                  <GlassSelect
+    label="State (GST Place)"
+    value={stateCode}
+    onChange={(e) => {
+      const sel = INDIAN_STATES.find((s) => s.code === e.target.value);
+      setStateCode(e.target.value);
+      if (sel) setStateName(sel.name);
+    }}
+    containerClassName="sm:col-span-3"
+  >
+                    {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>
+                        {s.name} ({s.code})
+                      </option>)}
+                  </GlassSelect>
+                </div>
+
+                <div
+    className={`rounded-xl px-4 py-3 font-body text-sm border flex flex-col gap-2 ${pinLoading ? "bg-[#FDFBF5] border-[#E8E0D4] text-[#4A423C]" : pinResult.serviceable ? "bg-success/10 border-success/25 text-success" : "bg-error/10 border-error/25 text-error"}`}
+  >
+                  {pinLoading ? <span className="inline-flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded-full border-2 border-[#8B4726] border-t-transparent animate-spin" aria-hidden="true" />
+                      <span>Fetching live shipping quote for PIN {pincode || "..."}</span>
+                    </span> : <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          {pinResult.message}
+                          {pinResult.serviceable ? ` · COD ${pinResult.codAvailable ? "Available" : "Prepaid Only"}` : ""}
+                        </span>
+                        {pinResult.apiError && <button
+      type="button"
+      onClick={() => void handleCheckPin(pincode)}
+      className="px-2.5 py-1 rounded border border-error/40 bg-white text-[12px] font-label font-medium text-error hover:bg-error/5 cursor-pointer shrink-0"
+    >
+                            Retry Rate Check
+                          </button>}
+                      </div>
+                      {pinResult.serviceable && pinResult.courierName && <ConfiguredCouriersRow activeCourierName={pinResult.courierName} compact />}
+                    </>}
+                </div>
+
+                <GlassInput
+    label="House / Street / Landmark *"
+    type="text"
+    value={street}
+    onChange={(e) => setStreet(e.target.value)}
+  />
+
+                <label className="flex items-center gap-2 font-body text-body-md text-light-on-surface-variant cursor-pointer">
+                  <input
+    type="checkbox"
+    checked={billingSameAsShipping}
+    onChange={(e) => setBillingSameAsShipping(e.target.checked)}
+    className="w-4 h-4 rounded border-light-outline text-light-primary"
+  />
+                  <span>Billing address same as shipping address</span>
+                </label>
+
+                {!billingSameAsShipping && <GlassInput
+    label="Billing Street, City &amp; PIN"
+    type="text"
+    value={billingAddress}
+    onChange={(e) => setBillingAddress(e.target.value)}
+    placeholder="Full billing address for GST Invoice"
+  />}
+              </section>
+
+              {
+    /* Step 3: Payment Methods (India) */
+  }
+              <section className="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+                <div className="border-b border-light-outline-variant/60 pb-3">
+                  <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">Step 3 · Encrypted Gateway</span>
+                  <h2 className="font-headline text-headline-md text-light-on-surface">Payment Method</h2>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+    { id: "UPI", label: "UPI (Google Pay / PhonePe / BHIM)", desc: "Intent & collect flow via gateway" },
+    { id: "Card", label: "Debit & Credit Cards", desc: "Gateway-hosted capture · zero card storage" },
+    { id: "NetBanking", label: "Net Banking & Supported Wallets", desc: "All major Indian banks supported" },
+    {
+      id: "COD",
+      label: `Cash on Delivery (+${formatINR(pinResult.codFee)})`,
+      desc: pinResult.codAvailable ? `Available for PIN ${pincode}` : `Unavailable above ${formatINR(shippingRules.codMaxOrderValue)} or remote PIN`,
+      disabled: !pinResult.codAvailable
+    }
+  ].map((m) => <button
+    key={m.id}
+    type="button"
+    disabled={m.disabled}
+    onClick={() => setPaymentMethod(m.id)}
+    className={`rounded-xl border p-4 text-left flex flex-col gap-1 transition-all cursor-pointer ${paymentMethod === m.id ? "border-light-primary bg-light-primary-container/90 shadow-md" : "glass-subtle hover:border-light-primary/50"} disabled:opacity-45 disabled:cursor-not-allowed`}
+  >
+                      <span className="font-title text-title-md text-light-on-surface">{m.label}</span>
+                      <span className="font-body text-body-md text-light-on-surface-variant">{m.desc}</span>
+                    </button>)}
+                </div>
+
+                {paymentMethod !== "COD" && <label className="flex items-center gap-2 font-mono text-mono-sm text-light-on-surface-variant pt-1 cursor-pointer">
+                    <input
+    type="checkbox"
+    checked={simulateFailure}
+    onChange={(e) => setSimulateFailure(e.target.checked)}
+    className="w-4 h-4 rounded border-light-outline"
+  />
+                    <span>QA Demo: Simulate Gateway Timeout / Failure (tests order hold &amp; payment retry)</span>
+                  </label>}
+              </section>
+            </div>
+
+            {
+    /* Right Column: Order Summary, Coupon & GST Breakdown */
+  }
+            <aside className="lg:col-span-4 glass-card-elevated rounded-2xl p-5 sm:p-6 flex flex-col gap-5 lg:sticky lg:top-24">
+              <h2 className="font-headline text-headline-md text-light-on-surface">Order &amp; Tax Summary</h2>
+
+              <div className="flex gap-2">
+                <GlassInput
+    type="text"
+    value={couponInput}
+    onChange={(e) => setCouponInput(e.target.value)}
+    placeholder="Enter coupon code"
+    containerClassName="flex-1"
+    className="font-mono text-mono-sm uppercase"
+  />
+                <GlassButton variant="outline" size="md" rounded="lg" onClick={() => void handleApplyCoupon()}>
+                  Apply
+                </GlassButton>
+              </div>
+              {availableCoupons.length > 0 && !activeCoupon && <div className="flex flex-col gap-1.5">
+                  <span className="font-label text-[11px] text-[#625B54] uppercase tracking-[0.05em]">
+                    Available Offers
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableCoupons.slice(0, 4).map((c) => {
+    const eligible = subtotal >= (c.minOrderValue || 0);
+    return <button
+      key={c.code}
+      type="button"
+      onClick={() => void handleApplyCoupon(c.code)}
+      className={`px-2.5 py-1 text-[11px] font-mono border border-dashed rounded-[3px] transition-colors cursor-pointer ${eligible ? "bg-[#FDFBF5] border-[#8B4726] text-[#221C18] hover:bg-[#221C18] hover:text-white hover:border-[#221C18]" : "bg-white border-[#D5CEC2] text-[#7A7168] hover:border-[#221C18]"}`}
+      title={eligible ? `${formatCouponBenefit(c)} — click to apply` : `Min order ${formatINR(c.minOrderValue)}`}
+    >
+                          <strong className="font-semibold">{c.code}</strong> · {formatCouponBenefit(c)}
+                        </button>;
+  })}
+                  </div>
+                </div>}
+              {couponError && <p className="font-body text-[12px] text-error">{couponError}</p>}
+              {activeCoupon && <div className="flex items-center justify-between bg-[#FDFBF5] border border-dashed border-[#5A8759]/40 px-3 py-2 font-mono text-[12px] text-[#5A8759]">
+                  <span>{activeCoupon.code} applied ({formatCouponBenefit(activeCoupon)})</span>
+                  <button
+    type="button"
+    onClick={() => setAppliedCode(null)}
+    className="underline text-[#625B54] hover:text-[#221C18] cursor-pointer"
+  >
+                    Remove
+                  </button>
+                </div>}
+
+              <div className="border-t border-[#E8E0D4] pt-4 flex flex-col gap-2 font-body text-[13.5px]">
+                {mrpSavings > 0 && <div className="flex justify-between text-[#625B54]">
+                    <span>Total MRP</span>
+                    <span className="font-mono line-through tabular-nums">{formatINR(mrpTotal)}</span>
+                  </div>}
+                <div className="flex justify-between">
+                  <span className="text-[#625B54]">Subtotal ({items.reduce((s, x) => s + x.item.quantity, 0)} items)</span>
+                  <span className="font-mono tabular-nums">{formatINR(subtotal)}</span>
+                </div>
+                {mrpSavings > 0 && <div className="flex justify-between text-[#5A8759] text-[12.5px]">
+                    <span>Savings on MRP</span>
+                    <span className="font-mono tabular-nums">-{formatINR(mrpSavings)}</span>
+                  </div>}
+                {couponDiscount > 0 && <div className="flex justify-between text-[#5A8759]">
+                    <span>Promo ({activeCoupon?.code})</span>
+                    <span className="font-mono tabular-nums">-{formatINR(couponDiscount)}</span>
+                  </div>}
+                {googleFirstDiscount > 0 && <div className="flex justify-between text-success">
+                    <span>Google First Sign-in (5%)</span>
+                    <span className="font-mono tabular-nums">-{formatINR(googleFirstDiscount)}</span>
+                  </div>}
+                <div className="flex justify-between items-start gap-2">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-light-on-surface-variant flex items-center gap-2 flex-wrap">
+                      <span>Delivery ({pincode || "India"})</span>
+                      {!pinLoading && pinResult.serviceable && pinResult.courierName && <CourierLogo carrier={detectCourierKey(pinResult.courierName) || "shiprocket"} compact />}
+                    </span>
+                    {!pinLoading && shippingFee > 0 && pinResult.originalFare && pinResult.roundedFare && pinResult.originalFare !== pinResult.roundedFare && <span className="font-mono text-[11px] text-light-on-surface-variant">
+                          Carrier fare {formatINR(pinResult.originalFare)} rounded up to nearest ₹10
+                        </span>}
+                  </div>
+                  <span className={`font-mono tabular-nums ${pinLoading ? "text-[#625B54]" : !pinResult.serviceable ? "text-error" : shippingFee === 0 ? "text-success" : ""}`}>
+                    {pinLoading ? "Checking..." : !pinResult.serviceable ? "Unavailable" : shippingFee === 0 ? "Free (निःशुल्क)" : formatINR(shippingFee)}
+                  </span>
+                </div>
+                {codFee > 0 && <div className="flex justify-between">
+                    <span className="text-light-on-surface-variant">COD Handling Charge</span>
+                    <span className="font-mono tabular-nums">{formatINR(codFee)}</span>
+                  </div>}
+
+                <div className="glass-subtle rounded-xl p-3 mt-1 text-body-md flex flex-col gap-1">
+                  <div className="flex justify-between text-light-on-surface-variant">
+                    <span>Taxable Value</span>
+                    <span className="font-mono tabular-nums">{formatINR(gst.baseValue)}</span>
+                  </div>
+                  {gst.isIntraState ? <div className="flex justify-between text-light-on-surface-variant">
+                      <span>CGST (1.5%) + SGST (1.5%)</span>
+                      <span className="font-mono tabular-nums">{formatINR(gst.cgst)} + {formatINR(gst.sgst)}</span>
+                    </div> : <div className="flex justify-between text-light-on-surface-variant">
+                      <span>IGST ({settings.defaultGstPercent}% · {stateCode})</span>
+                      <span className="font-mono tabular-nums">{formatINR(gst.igst)}</span>
+                    </div>}
+                </div>
+
+                <div className="flex justify-between border-t border-light-outline-variant/60 pt-3 mt-1 font-title text-title-lg">
+                  <span>Final Payable</span>
+                  <span className="font-mono tabular-nums">{formatINR(totalPayable)}</span>
+                </div>
+              </div>
+
+              {checkoutError && <div className="rounded-xl bg-error/10 border border-error/30 p-3 font-body text-body-md text-error">
+                  {checkoutError}
+                </div>}
+
+              <GlassButton
+    variant="primary"
+    size="lg"
+    fullWidth
+    loading={isPlacing}
+    onClick={handleCheckout}
+    className="tabular-nums"
+  >
+                Place Certified Order ({formatINR(totalPayable)})
+              </GlassButton>
+
+              <GlassButton variant="secondary" size="md" fullWidth onClick={() => navigate("shop")}>
+                Continue Shopping
+              </GlassButton>
+            </aside>
+          </div>}
+      </main>
+    </StorefrontLayout>;
+};
+export {
+  CartCheckoutPage
+};
