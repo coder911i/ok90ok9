@@ -76,11 +76,20 @@ const AdminLoginPage = () => {
       password,
       requestedRole: role
     });
-    setSubmitting(false);
     if (!res.ok || !res.data) {
+      setSubmitting(false);
       setError(res.message || "Invalid studio credentials.");
       return;
     }
+    if (res.data.token) {
+      setInMemoryAuthToken(res.data.token);
+      loginAdmin(res.data.role);
+      await retryBootstrap();
+      setSubmitting(false);
+      navigate("admin-dashboard");
+      return;
+    }
+    setSubmitting(false);
     setChallengeId(res.data.challengeId);
     setRole(res.data.role);
     setDev2faHint(res.data.dev2faCode || null);

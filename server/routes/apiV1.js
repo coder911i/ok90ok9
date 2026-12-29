@@ -687,38 +687,23 @@ function createApiV1Router(store) {
       return;
     }
     adminLoginFailures.delete(lockKey);
-    const code = crypto.randomInt(1e5, 999999).toString();
-    const challengeId = `adm2fa-${crypto.randomUUID()}`;
-    store.db.prepare(
-      "INSERT INTO otp_challenges (id, target, otp_hash, attempts, expires_at, consumed, created_at) VALUES (?, ?, ?, 0, ?, 0, ?)"
-    ).run(challengeId, `admin:${cleanEmail}:${role}`, hashPassword(code), Date.now() + 10 * 60 * 1e3, (/* @__PURE__ */ new Date()).toISOString());
-    const isProd = process.env.NODE_ENV === "production";
-    const smtpReady = isSmtpConfigured();
-    if (isProd && !smtpReady) {
-      store.db.prepare("DELETE FROM otp_challenges WHERE id = ?").run(challengeId);
-      res.status(503).json({
-        success: false,
-        message: "Admin 2FA email delivery is not configured yet. Configure SMTP_HOST, SMTP_USER, and SMTP_PASS on the server."
-      });
-      return;
-    }
-    if (smtpReady) {
-      const sent = await sendOtpEmail(cleanEmail, code, "Admin Portal 2FA");
-      if (!sent.ok && isProd) {
-        store.db.prepare("DELETE FROM otp_challenges WHERE id = ?").run(challengeId);
-        res.status(502).json({
-          success: false,
-          message: `Failed to send Admin 2FA email via SMTP: ${sent.error || "Unknown error"}`
-        });
-        return;
-      }
-    }
+    const token = signToken(
+      {
+        sub: `admin-${cleanEmail}`,
+        role,
+        name: role === "ADMIN" ? "Studio Owner" : "Support Staff",
+        email: cleanEmail
+      },
+      getJwtSigningSecret(store)
+    );
+    store.addAuditLog(`Admin signed in (${cleanEmail} · ${role})`, "Security");
+    setAuthCookie(req, res, token);
     res.json({
       success: true,
       data: {
-        challengeId,
+        token,
         role: role === "ADMIN" ? "Owner" : "Support Staff",
-        dev2faCode: smtpReady || isProd ? void 0 : code
+        email: cleanEmail
       }
     });
   });
