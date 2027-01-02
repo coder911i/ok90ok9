@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 
 const ShivaCelestialCanvas = lazy(() =>
   import("./ShivaCelestialCanvas").then((m) => ({ default: m.ShivaCelestialCanvas }))
@@ -6,89 +6,60 @@ const ShivaCelestialCanvas = lazy(() =>
 
 const HeroBrandShowcase = () => {
   const [videoFailed, setVideoFailed] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
   const [mount3D, setMount3D] = useState(false);
-  const parallaxRef = useRef(null);
 
   useEffect(() => {
-    let idleId;
-    let timerId;
-    const start = () => setMount3D(true);
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(start, { timeout: 400 });
-    } else {
-      timerId = setTimeout(start, 120);
-    }
-    return () => {
-      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timerId) clearTimeout(timerId);
-    };
-  }, []);
-
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (prefersReduced) return;
-
-    const onMove = (e) => {
-      const el = parallaxRef.current;
-      if (!el) return;
-      const nx = (e.clientX / (window.innerWidth || 1) - 0.5) * 2;
-      const ny = (e.clientY / (window.innerHeight || 1) - 0.5) * 2;
-      el.style.transform = `perspective(1200px) rotateY(${(nx * 2.4).toFixed(2)}deg) rotateX(${(-ny * 1.8).toFixed(2)}deg) scale(1.045)`;
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
+    const timerId = setTimeout(() => setMount3D(true), 60);
+    return () => clearTimeout(timerId);
   }, []);
 
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none bg-[#0B122B]"
+      className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none bg-[#050918]"
     >
-      {/* 3D Pointer-Parallax Lord Shiva Focal Layer (Poster + Video) */}
-      <div
-        ref={parallaxRef}
-        className="absolute inset-0 w-full h-full transition-transform duration-300 ease-out will-change-transform scale-[1.03]"
-      >
-        <img
-          src="/assets/shiva-hero-poster.jpg"
-          alt="Lord Shiva in Cosmic Meditation"
-          loading="eager"
-          decoding="sync"
-          fetchPriority="high"
-          className="absolute inset-0 w-full h-full object-cover object-[center_20%] opacity-100"
-        />
+      {/* Instant LCP fallback poster while WebGL 3D Kailash map initializes */}
+      <img
+        src="/assets/shiva-unity-hero.jpg"
+        alt="Lord Shiva in Cosmic Sanctuary"
+        loading="eager"
+        decoding="sync"
+        fetchPriority="high"
+        className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
+          canvasReady ? "opacity-0" : "opacity-100"
+        }`}
+      />
 
-        {!videoFailed && (
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            poster="/assets/shiva-hero-poster.jpg"
-            onError={() => setVideoFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-[center_20%] opacity-100"
-          >
-            <source src="/assets/shiva-hero.webm" type="video/webm" />
-            <source src="/assets/shiva-hero.mp4" type="video/mp4" />
-          </video>
-        )}
-      </div>
+      {/* Optional Veo Video Layer when shiva-hero.webm / .mp4 exists */}
+      {!videoFailed && (
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster="/assets/shiva-unity-hero.jpg"
+          onError={() => setVideoFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-100"
+        >
+          <source src="/assets/shiva-hero.webm" type="video/webm" />
+          <source src="/assets/shiva-hero.mp4" type="video/mp4" />
+        </video>
+      )}
 
-      {/* Edge-only deep navy & golden atmospheric framing so Lord Shiva stays razor-sharp and luminous */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_78%_at_center,transparent_45%,rgba(8,14,34,0.48)_82%,rgba(6,10,24,0.82)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#070C1F]/90 via-[#070C1F]/40 to-transparent" />
-
-      {/* Three.js 3D Zodiac Wheel, Orbiting Planets & Golden Celestial Particles */}
+      {/* Full Unity-Grade 3D Kailash Sanctuary Map + GLSL Shiva + 3D Zodiac + 4 Orbiting Planets */}
       {mount3D && (
         <Suspense fallback={null}>
-          <ShivaCelestialCanvas className="z-[2] opacity-100" />
+          <ShivaCelestialCanvas
+            className="z-[2]"
+            onReady={() => setCanvasReady(true)}
+          />
         </Suspense>
       )}
+
+      {/* Subtle bottom gradient for crisp ivory/gold headline legibility */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 z-[3] bg-gradient-to-t from-[#050918]/90 via-[#050918]/40 to-transparent" />
     </div>
   );
 };
