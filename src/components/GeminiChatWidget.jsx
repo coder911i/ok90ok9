@@ -53,10 +53,12 @@ const renderFormattedContent = (content) => {
     <div className="space-y-1.5 leading-relaxed">
       {lines.map((line, idx) => {
         if (!line.trim()) {
-          return <div key={idx} className="h-1.5" />;
+          return <div key={idx} className="h-1" />;
         }
+        const isBullet = /^\s*[-•]\s+/.test(line);
+        const cleanLine = isBullet ? line.trim().replace(/^[-•]\s+/, "") : line;
         // Bold tags replacement: **text**
-        const parts = line.split(/(\*\*[^*]+\*\*)/g);
+        const parts = cleanLine.split(/(\*\*[^*]+\*\*)/g);
         const formattedParts = parts.map((part, pIdx) => {
           if (part.startsWith("**") && part.endsWith("**")) {
             return (
@@ -68,11 +70,11 @@ const renderFormattedContent = (content) => {
           return part;
         });
 
-        if (line.trim().startsWith("- ") || line.trim().startsWith("• ")) {
+        if (isBullet) {
           return (
             <div key={idx} className="flex items-start gap-1.5 pl-1">
               <span className="text-[#8B4726] font-bold text-[13px] leading-tight">•</span>
-              <span className="flex-1">{formattedParts.slice(1)}</span>
+              <span className="flex-1">{formattedParts}</span>
             </div>
           );
         }
@@ -107,6 +109,7 @@ const GeminiChatWidget = () => {
     if (!text || loading) return;
 
     const newMessages = [...messages, { role: "user", content: text }];
+    const apiMessages = newMessages.slice(1).slice(-8);
     setMessages(newMessages);
     setInput("");
     setLoading(true);
@@ -114,9 +117,74 @@ const GeminiChatWidget = () => {
     try {
       const resp = await fetch("/api/v1/gemini-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: newMessages })
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream, application/json"
+        },
+        body: JSON.stringify({ messages: apiMessages, stream: true })
       });
+
+      const contentType = resp.headers.get("content-type") || "";
+      if (resp.ok && contentType.includes("text/event-stream") && resp.body) {
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let streamError = null;
+        let assistantAdded = false;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split("\n\n");
+          buffer = events.pop() || "";
+
+          for (const rawEvent of events) {
+            const dataLine = rawEvent
+              .split("\n")
+              .find((l) => l.startsWith("data: "));
+            if (!dataLine) continue;
+            try {
+              const payload = JSON.parse(dataLine.slice(6));
+              if (payload.error) {
+                streamError = payload.error;
+                continue;
+              }
+              if (payload.delta) {
+                streamedText += payload.delta;
+                if (!assistantAdded) {
+                  assistantAdded = true;
+                  setLoading(false);
+                }
+                setMessages([...newMessages, { role: "assistant", content: streamedText }]);
+              }
+            } catch {
+              // ignore malformed partial frame
+            }
+          }
+        }
+
+        if (streamError && !streamedText) {
+          setMessages([
+            ...newMessages,
+            {
+              role: "assistant",
+              content: "Abhi server se jawab nahi aa paaya. Thodi der baad dobara try karein ya WhatsApp support se poochhein.\n\nAur kuch?"
+            }
+          ]);
+        } else if (!streamedText) {
+          setMessages([
+            ...newMessages,
+            {
+              role: "assistant",
+              content: "Jawab milne mein issue aaya. Kripya dobara poochhein.\n\nAur kuch?"
+            }
+          ]);
+        }
+        return;
+      }
+
       const data = await resp.json();
       if (data.success && data.reply) {
         setMessages([...newMessages, { role: "assistant", content: data.reply }]);
@@ -125,7 +193,7 @@ const GeminiChatWidget = () => {
           ...newMessages,
           {
             role: "assistant",
-            content: `**Namaste!** Abhi server se sampark karne mein thodi deri ho rahi hai.\n\n**Aapke vikalp:**\n- Aap WhatsApp support ya hamare Contact page se turant jankaari le sakte hain.\n- Neeche diye gaye starter questions par dobara tap karein.`
+            content: "Abhi server se sampark mein thodi deri ho rahi hai. WhatsApp support ya Contact page se turant madad mil sakti hai.\n\nAur kuch?"
           }
         ]);
       }
@@ -134,7 +202,7 @@ const GeminiChatWidget = () => {
         ...newMessages,
         {
           role: "assistant",
-          content: `**Namaste!** Connection error aayi hai. Kripya thodi der baad dobara prashna poochhein ya hamare Contact form par message karein.`
+          content: "Connection error aayi hai. Kripya dobara try karein.\n\nAur kuch?"
         }
       ]);
     } finally {
@@ -288,7 +356,7 @@ const GeminiChatWidget = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8B4726] animate-bounce" />
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8B4726] animate-bounce delay-100" />
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8B4726] animate-bounce delay-200" />
-                <span className="ml-1 font-medium">AstroBot is analyzing with Gemini...</span>
+                <span className="ml-1 font-medium">Typing...</span>
               </div>
             )}
             <div ref={messagesEndRef} />

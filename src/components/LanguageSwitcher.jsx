@@ -21,7 +21,7 @@ const LanguageSwitcher = ({ compact = false }) => {
   const indian = filtered.filter((l) => l.region === "India");
   const global = filtered.filter((l) => l.region === "Global");
   const compactCode = currentLanguage.code.split("-")[0].slice(0, 2).toUpperCase();
-  return <div className="sm:relative" ref={ref}>
+  return <div className="md:relative" ref={ref}>
       <button
     type="button"
     onClick={() => setOpen((v) => !v)}
@@ -41,7 +41,7 @@ const LanguageSwitcher = ({ compact = false }) => {
       </button>
 
       {open && <div
-    className="absolute inset-x-3 top-full mt-1.5 sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-1.5 sm:w-72 rounded-[6px] bg-white p-3 z-50 border border-[#E8E0D4] shadow-lg notranslate"
+    className="absolute inset-x-3 top-full mt-1.5 md:inset-x-auto md:top-auto md:right-0 md:mt-1.5 md:w-72 rounded-[6px] bg-white p-3 z-50 border border-[#E8E0D4] shadow-lg notranslate"
     role="dialog"
     aria-label="Language selector"
   >

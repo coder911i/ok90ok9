@@ -315,13 +315,13 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           </div>}
 
         {
-    /* Tier 2: Utility Bar — Balanced 3-column desktop lockup + crisp full-visibility mobile icon rail */
+    /* Tier 2: Utility Bar — Stacked 2-row on mobile/small-tablet (<md), sleek flex bar on tablet portrait (md–lg), balanced 3-col grid on lg+ */
   }
-        <div className="relative max-w-[1380px] mx-auto sm:px-5 lg:px-8 grid grid-cols-[44px_1fr_44px] sm:grid-cols-[1fr_auto_1fr] items-center sm:min-h-[76px] sm:gap-3">
+        <div className="relative max-w-[1380px] mx-auto grid grid-cols-[48px_1fr_48px] md:flex md:items-center md:justify-start md:px-4 md:gap-2.5 md:min-h-[72px] lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-6 lg:min-h-[76px] lg:gap-3 xl:px-8 items-center">
           {
-    /* Left: Mobile Menu (<lg) | Outlined Pill CTA & Track Order (sm+/lg+) */
+    /* Left: Mobile/Tablet Menu (<lg) | Outlined Pill CTA & Track Order (lg+/xl+) */
   }
-          <div className="flex items-center gap-3 lg:gap-4 pl-2 sm:pl-0 justify-self-start min-w-0">
+          <div className="flex items-center gap-3 lg:gap-4 pl-2 md:pl-0 justify-self-start min-w-0 shrink-0">
             <button
     type="button"
     onClick={() => {
@@ -342,7 +342,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
             <button
     type="button"
     onClick={() => navigate("kundali")}
-    className="hidden sm:inline-flex items-center justify-center gap-1.5 rounded-full border border-[#9B5330] text-[#5B270F] hover:bg-[#8B4726] hover:text-white hover:border-[#8B4726] px-3.5 lg:px-4 py-2 font-label text-[10.5px] lg:text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors whitespace-nowrap cursor-pointer shrink-0"
+    className="hidden lg:inline-flex items-center justify-center gap-1.5 rounded-full border border-[#9B5330] text-[#5B270F] hover:bg-[#8B4726] hover:text-white hover:border-[#8B4726] px-4 py-2 font-label text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors whitespace-nowrap cursor-pointer shrink-0"
   >
               <Sparkles className="w-3.5 h-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
               <span>Free Kundali</span>
@@ -359,32 +359,32 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           </div>
 
           {
-    /* Center: Stacked Terracotta Brand Wordmark */
+    /* Center (mobile & lg+) / Left-anchored next to menu (md tablet portrait): Stacked Terracotta Brand Wordmark */
   }
           <button
     type="button"
     onClick={() => navigate("home")}
-    className="flex items-center justify-center gap-2 sm:gap-2.5 py-2 sm:py-0 justify-self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4726] rounded-[4px] cursor-pointer min-w-0"
+    className="flex items-center justify-center gap-2 lg:gap-2.5 py-2 md:py-0 justify-self-center md:mr-auto lg:mr-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4726] rounded-[4px] cursor-pointer min-w-0 shrink-0"
   >
             <img
     src="/favicon.png"
     alt="AstroLogical Solutions™"
-    className="w-7 h-7 sm:w-8 sm:h-8 rounded-[6px] object-contain border border-[#E8E0D4] bg-[#FDFBF5] p-0.5 shrink-0"
+    className="w-7 h-7 lg:w-8 lg:h-8 rounded-[6px] object-contain border border-[#E8E0D4] bg-[#FDFBF5] p-0.5 shrink-0"
   />
             <span className="flex flex-col items-start text-left min-w-0">
-              <span className="font-headline text-[15px] sm:text-[21px] lg:text-[24px] font-semibold tracking-[-0.01em] text-[#8B4726] leading-none whitespace-nowrap">
+              <span className="font-headline text-[13.5px] min-[375px]:text-[15px] sm:text-[18px] md:text-[17.5px] lg:text-[21px] xl:text-[24px] font-semibold tracking-[-0.01em] text-[#8B4726] leading-none whitespace-nowrap">
                 AstroLogical Solutions™
               </span>
-              <span className="font-label text-[7px] sm:text-[9px] uppercase tracking-[0.03em] sm:tracking-[0.08em] text-[#7D401E] mt-1 leading-none whitespace-nowrap">
+              <span className="font-label text-[6.5px] min-[375px]:text-[7px] sm:text-[8px] md:text-[7px] lg:text-[8px] xl:text-[9px] uppercase tracking-[0.02em] sm:tracking-[0.04em] md:tracking-[0.02em] lg:tracking-[0.05em] xl:tracking-[0.08em] text-[#7D401E] mt-1 leading-none whitespace-nowrap">
                 An Integrated Astrology &amp; Spiritual Solution
               </span>
             </span>
           </button>
 
           {
-    /* Mobile top-right Kundali shortcut for visual symmetry */
+    /* Mobile & small-tablet (<md) top-right Kundali shortcut for visual symmetry */
   }
-          <div className="flex sm:hidden items-center justify-end pr-2 justify-self-end">
+          <div className="flex md:hidden items-center justify-end pr-2 justify-self-end">
             <button
     type="button"
     onClick={() => navigate("kundali")}
@@ -396,9 +396,18 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           </div>
 
           {
-    /* Right Icon Rail — Always 100% visible (dedicated row on <640px, right column on >=640px) */
+    /* Right Icon Rail — Dedicated row on <md (0–767px), single-row right column on md+ (>=768px) */
   }
-          <div className="col-span-3 sm:col-span-1 flex items-center justify-around sm:justify-end gap-1 sm:gap-1.5 border-t border-[#F0EAE0] sm:border-t-0 bg-[#FDFBF5]/80 sm:bg-transparent px-2 sm:px-0 h-[44px] sm:h-auto sm:justify-self-end">
+          <div className="col-span-3 md:col-span-1 flex items-center justify-around sm:justify-center md:justify-end gap-1 sm:gap-5 md:gap-0.5 lg:gap-1.5 border-t border-[#F0EAE0] md:border-t-0 bg-[#FDFBF5]/80 md:bg-transparent px-2 md:px-0 h-[44px] md:h-auto lg:justify-self-end shrink-0">
+            <button
+    type="button"
+    onClick={() => navigate("kundali")}
+    className={`hidden md:inline-flex lg:hidden items-center justify-center gap-1 h-8 px-2.5 mr-1.5 rounded-full border font-label text-[10px] font-semibold uppercase tracking-[0.04em] transition-colors whitespace-nowrap cursor-pointer shrink-0 ${route === "kundali" ? "border-[#8B4726] bg-[#8B4726] text-white" : "border-[#9B5330] text-[#5B270F] hover:bg-[#8B4726] hover:text-white hover:border-[#8B4726]"}`}
+  >
+              <Sparkles className="w-3 h-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              <span>Free Kundali</span>
+            </button>
+
             <LanguageSwitcher compact />
 
             <button
@@ -451,7 +460,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
                 </span>}
             </button>
 
-            <div className="sm:relative" ref={accountRef}>
+            <div className="md:relative" ref={accountRef}>
               <button
     type="button"
     onClick={() => {
@@ -474,7 +483,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
   />}
               </button>
 
-              {accountOpen && <div className="absolute inset-x-3 top-full mt-1.5 sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-64 bg-white border border-[#E8E0D4] rounded-[12px] shadow-[0_18px_40px_-14px_rgba(26,23,21,0.2)] py-2 z-50">
+              {accountOpen && <div className="absolute inset-x-3 top-full mt-1.5 md:inset-x-auto md:top-auto md:right-0 md:mt-2 md:w-64 bg-white border border-[#E8E0D4] rounded-[12px] shadow-[0_18px_40px_-14px_rgba(26,23,21,0.2)] py-2 z-50">
                   <div className="px-4 py-2 border-b border-[#ECE7DD] flex items-center justify-between gap-2">
                     <p className="font-label text-[11.5px] font-semibold text-[#221C18] truncate">
                       {profile.isSignedIn ? profile.fullName : "Guest Account"}
@@ -547,12 +556,12 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
   }
         <nav
     aria-label="Primary Navigation"
-    className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 h-[44px] border-t border-[#F0EAE0] bg-white px-6"
+    className="hidden lg:flex items-center justify-center gap-5 xl:gap-8 h-[44px] border-t border-[#F0EAE0] bg-white px-4 xl:px-6"
   >
           <button
     type="button"
     onClick={() => navigate("home")}
-    className={`font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${route === "home" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${route === "home" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
             HOME
           </button>
@@ -566,7 +575,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
       setToolsMenuOpen(false);
       setShopMenuOpen(false);
     }}
-    className={`inline-flex items-center gap-1 font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${["astrology", "numerology", "vastu", "product-on-demand"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`inline-flex items-center gap-1 font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${["astrology", "numerology", "vastu", "product-on-demand"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
               <span>ASTROLOGY SERVICES</span>
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -612,7 +621,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
       setServicesMenuOpen(false);
       setShopMenuOpen(false);
     }}
-    className={`inline-flex items-center gap-1 font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${["kundali", "numerology"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`inline-flex items-center gap-1 font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${["kundali", "numerology"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
               <span>ASTROLOGY TOOLS</span>
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -640,7 +649,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           <button
     type="button"
     onClick={() => navigate("journal")}
-    className={`font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${["journal", "article"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${["journal", "article"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
             LEARN
           </button>
@@ -654,7 +663,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
       setToolsMenuOpen(false);
     }}
     aria-expanded={shopMenuOpen}
-    className={`inline-flex items-center gap-1 font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${["shop", "product"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`inline-flex items-center gap-1 font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${["shop", "product"].includes(route) ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
               <span>SHOP</span>
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -776,7 +785,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           <button
     type="button"
     onClick={() => navigate("about")}
-    className={`font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${route === "about" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${route === "about" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
             ABOUT US
           </button>
@@ -784,7 +793,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
           <button
     type="button"
     onClick={() => navigate("contact")}
-    className={`font-label text-[11.5px] font-medium uppercase tracking-[0.08em] py-2 transition-colors cursor-pointer ${route === "contact" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
+    className={`font-label text-[11px] xl:text-[11.5px] font-medium uppercase tracking-[0.07em] xl:tracking-[0.08em] py-2 whitespace-nowrap transition-colors cursor-pointer ${route === "contact" ? "text-[#8B4726] font-semibold" : "text-[#221C18] hover:text-[#8B4726]"}`}
   >
             CONTACT
           </button>
@@ -873,7 +882,8 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     /* Mobile Navigation Drawer */
   }
         {mobileMenuOpen && (
-          <div className="lg:hidden px-4 py-3.5 bg-white border-t border-[#E8E0D4] shadow-xl space-y-3 max-h-[82vh] overflow-y-auto">
+          <div className="lg:hidden px-4 md:px-6 py-3.5 md:py-5 bg-white border-t border-[#E8E0D4] shadow-xl space-y-3 max-h-[82vh] overflow-y-auto">
+            <div className="max-w-3xl mx-auto space-y-3">
             {/* Primary Navigation Links */}
             <div className="divide-y divide-[#F0EBE2] text-[13.5px] font-title font-medium text-[#221C18]">
               {/* Collapsible Browse Collections — Top of drawer, opens ONLY when tapped */}
@@ -1008,6 +1018,7 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
               >
                 {profile.isSignedIn ? "My Account" : "Sign In / OTP"}
               </GlassButton>
+            </div>
             </div>
           </div>
         )}
@@ -1274,9 +1285,9 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
             </div>
           </div>
         </div>}
-      {deferExtrasReady && <Suspense fallback={null}><WelcomeSignInPopup
+      <Suspense fallback={null}><WelcomeSignInPopup
         blocked={Boolean(showPromoModal) || route === "auth" || route.startsWith("admin-")}
-      /></Suspense>}
+      /></Suspense>
     </div>;
 };
 export {

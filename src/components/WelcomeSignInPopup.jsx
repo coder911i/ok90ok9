@@ -8,13 +8,14 @@ import { CornerMandala, StarSparkle } from "./ShopByRashiBanner";
 import { GoogleGLogo, StickArt3DScene } from "./StickArt3DScene";
 
 const WELCOME_SESSION_KEY = "als_welcome_popup_seen_v2";
+const POST_AUTH_REDIRECT_KEY = "als_post_auth_redirect";
 
 /**
  * Compact, non-scrollable royal welcome popup with ornate gold corner mandalas
  * (matching Shop by Rashi / Shop by Purpose) and interactive 3D story stick art.
  */
 const WelcomeSignInPopup = ({ blocked = false }) => {
-  const { profile, updateProfile, signInWithGoogle, signInWithOtp, navigate } = useStore();
+  const { profile, route, updateProfile, signInWithGoogle, signInWithOtp, navigate } = useStore();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("welcome"); // "welcome" | "email" | "whatsapp"
   const [email, setEmail] = useState("");
@@ -26,8 +27,16 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const [authContext, setAuthContext] = useState(null);
+  const [forceOpen, setForceOpen] = useState(false);
+
   useEffect(() => {
-    if (blocked || profile.isSignedIn) {
+    if (profile.isSignedIn) {
+      setOpen(false);
+      setForceOpen(false);
+      return;
+    }
+    if (blocked) {
       setOpen(false);
       return;
     }
@@ -41,6 +50,22 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
   }, [blocked, profile.isSignedIn]);
 
   useEffect(() => {
+    const handleOpenAuth = (e) => {
+      if (profile.isSignedIn) return;
+      const detail = e?.detail && typeof e.detail === "object" ? e.detail : null;
+      setAuthContext(detail);
+      setMode("welcome");
+      setOtpSent(false);
+      setOtpCode("");
+      setError("");
+      setForceOpen(true);
+      setOpen(true);
+    };
+    window.addEventListener("als-open-auth-popup", handleOpenAuth);
+    return () => window.removeEventListener("als-open-auth-popup", handleOpenAuth);
+  }, [profile.isSignedIn]);
+
+  useEffect(() => {
     if (!open) return;
     const onKeyDown = (e) => {
       if (e.key === "Escape") handleClose();
@@ -51,9 +76,33 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
 
   const handleClose = () => {
     setOpen(false);
+    setForceOpen(false);
     try {
       window.sessionStorage.setItem(WELCOME_SESSION_KEY, "1");
     } catch {
+    }
+  };
+
+  const completeAuthRedirect = () => {
+    const ctx = authContext;
+    setAuthContext(null);
+    setOpen(false);
+    setForceOpen(false);
+    try {
+      window.sessionStorage.setItem(WELCOME_SESSION_KEY, "1");
+      window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+    } catch {
+    }
+    if (ctx) {
+      if (ctx.redirectRoute && route !== ctx.redirectRoute) {
+        navigate(ctx.redirectRoute);
+      }
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("als-auth-success", { detail: ctx }));
+        if (ctx.scrollTarget) {
+          document.getElementById(ctx.scrollTarget)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 120);
     }
   };
 
@@ -140,7 +189,7 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
     } else {
       signInWithOtp(res.data.phone || phone, res.data.fullName || "");
     }
-    handleClose();
+    completeAuthRedirect();
   };
 
   const handleGoogleSignIn = async () => {
@@ -152,10 +201,10 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
       setError(result.message || "Unable to sign in with Google.");
       return;
     }
-    handleClose();
+    completeAuthRedirect();
   };
 
-  if (!open || blocked || profile.isSignedIn) return null;
+  if (!open || (!forceOpen && blocked) || profile.isSignedIn) return null;
 
   return (
     <div
@@ -217,10 +266,20 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
               id="welcome-popup-title"
               className="font-headline text-[25px] sm:text-[27px] leading-[1.14] font-medium text-[#221C18] mt-0.5"
             >
-              Sign In &amp; Save <em className="italic text-[#8B4726]">5% Off</em>
+              {authContext?.reason === "calculator" ? (
+                <>
+                  Register to Use <em className="italic text-[#8B4726]">{authContext.calculatorName || "Calculator"}</em>
+                </>
+              ) : (
+                <>
+                  Sign In &amp; Save <em className="italic text-[#8B4726]">5% Off</em>
+                </>
+              )}
             </h2>
             <p className="font-body text-[12.5px] text-[#5E554D] leading-snug">
-              Unlock first-order savings, saved addresses &amp; live tracking — or keep browsing freely.
+              {authContext?.reason === "calculator"
+                ? "Free registration or login is required to access our Vedic calculators. Continue instantly with Google or Mobile OTP."
+                : "Unlock first-order savings, saved addresses & live tracking — or keep browsing freely."}
             </p>
           </div>
 
@@ -240,6 +299,21 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
                 <ArrowRight className="w-4 h-4 text-[#EED9A8]" />
               </button>
 
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setError("");
+                  setOtpSent(false);
+                  setOtpCode("");
+                  setMode("whatsapp");
+                }}
+                className="w-full h-[40px] rounded-full bg-white hover:bg-[#FDF6E9] border border-[#C3A362] text-[#5B270F] font-label text-[12px] font-semibold tracking-[0.03em] flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <MessageCircle className="w-4 h-4 text-[#8B4726]" />
+                <span>Continue with Mobile OTP</span>
+              </button>
+
               <div className="w-full flex flex-col gap-2 pt-0.5">
                 {error && (
                   <p role="alert" className="w-full font-label text-[11px] text-error bg-error/10 border border-error/25 rounded-[10px] px-3 py-1.5">
@@ -251,6 +325,12 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
                   <button
                     type="button"
                     onClick={() => {
+                      try {
+                        if (authContext?.redirectRoute) {
+                          window.sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, JSON.stringify(authContext));
+                        }
+                      } catch {
+                      }
                       handleClose();
                       navigate("auth");
                     }}

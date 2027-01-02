@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Lock } from "lucide-react";
 import { formatINR, MULANK_DATA } from "../data/seedData";
+import { useStore } from "../context/StoreContext";
 import { CornerMandala } from "./ShopByRashiBanner";
 import { SmartImage } from "./SmartImage";
 import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge } from "./SubcategoryIcon";
@@ -58,9 +59,50 @@ export const HomepageCalculatorsSection = ({
   onQuickView,
   navigate
 }) => {
+  const { profile } = useStore();
   const [activeTab, setActiveTab] = useState("rudraksha");
   const rudrakshaRef = useRef(null);
   const numerologyRef = useRef(null);
+
+  const openCalculatorAuth = (tab = activeTab, calculatorName = "") => {
+    const isRudraksha = tab === "rudraksha";
+    const resolvedName =
+      calculatorName || (isRudraksha ? "Rudraksha Calculator" : "Mulank & Numerology Calculator");
+    window.dispatchEvent(
+      new CustomEvent("als-open-auth-popup", {
+        detail: {
+          reason: "calculator",
+          calculatorName: resolvedName,
+          calculatorTab: tab,
+          redirectRoute: "home",
+          scrollTarget: isRudraksha ? "rudraksha-calculator" : "numerology-calculator"
+        }
+      })
+    );
+  };
+
+  const requireAuth = (tab = activeTab, calculatorName = "") => {
+    if (!profile.isSignedIn) {
+      openCalculatorAuth(tab, calculatorName);
+      return false;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    const handleAuthSuccess = (e) => {
+      const tab = e?.detail?.calculatorTab;
+      if (tab === "rudraksha" || tab === "numerology") {
+        setActiveTab(tab);
+        const targetRef = tab === "rudraksha" ? rudrakshaRef : numerologyRef;
+        window.setTimeout(() => {
+          targetRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      }
+    };
+    window.addEventListener("als-auth-success", handleAuthSuccess);
+    return () => window.removeEventListener("als-auth-success", handleAuthSuccess);
+  }, []);
 
   /* Rudraksha Calculator State */
   const [selectedGoal, setSelectedGoal] = useState("peace");
@@ -68,6 +110,7 @@ export const HomepageCalculatorsSection = ({
   const [calculatedMukhi, setCalculatedMukhi] = useState(5);
 
   const handleGoalSelect = (goal) => {
+    if (!requireAuth("rudraksha", "Rudraksha Calculator")) return;
     setActiveTab("rudraksha");
     setSelectedGoal(goal);
     const hit = MUKHI_GOALS.find((g) => g.id === goal);
@@ -75,6 +118,7 @@ export const HomepageCalculatorsSection = ({
   };
 
   const handleRudrakshaDob = (val) => {
+    if (!requireAuth("rudraksha", "Rudraksha Calculator")) return;
     setActiveTab("rudraksha");
     setRudrakshaDob(val);
     if (!val) return;
@@ -94,6 +138,7 @@ export const HomepageCalculatorsSection = ({
   const [calculatedBhagyank, setCalculatedBhagyank] = useState(9);
 
   const handleNumerologyDob = (val) => {
+    if (!requireAuth("numerology", "Mulank & Numerology Calculator")) return;
     setActiveTab("numerology");
     setNumerologyDob(val);
     if (!val) return;
@@ -108,21 +153,24 @@ export const HomepageCalculatorsSection = ({
 
   const calculateNumerology = (e) => {
     e?.preventDefault();
+    if (!requireAuth("numerology", "Mulank & Numerology Calculator")) return;
     setActiveTab("numerology");
     setCalculatedMulank(reduceToSingleDigit(birthDay));
     setCalculatedBhagyank(reduceToSingleDigit(`${birthDay}${birthMonth}${birthYear}`));
   };
 
   const mobileCompound = useMemo(() => {
+    if (!profile.isSignedIn) return null;
     const digits = mobileInput.replace(/\D/g, "");
     if (!digits) return null;
     const compound = digits.split("").reduce((s, d) => s + Number(d), 0);
     return { compound, root: reduceToSingleDigit(compound) };
-  }, [mobileInput]);
+  }, [mobileInput, profile.isSignedIn]);
 
   const mulankInfo = MULANK_DATA[String(calculatedMulank)] || MULANK_DATA["1"];
 
   const switchCalculator = (tab) => {
+    if (!requireAuth(tab)) return;
     setActiveTab(tab);
     const targetRef = tab === "rudraksha" ? rudrakshaRef : numerologyRef;
     targetRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -215,7 +263,21 @@ export const HomepageCalculatorsSection = ({
           <div className="lg:col-span-6 flex flex-col gap-6">
             {/* Calculator 1: Rudraksha Mukhi Calculator */}
             <div
+              id="rudraksha-calculator"
               ref={rudrakshaRef}
+              onClickCapture={(e) => {
+                if (!profile.isSignedIn) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openCalculatorAuth("rudraksha", "Rudraksha Calculator");
+                }
+              }}
+              onFocusCapture={(e) => {
+                if (!profile.isSignedIn) {
+                  e.target?.blur?.();
+                  openCalculatorAuth("rudraksha", "Rudraksha Calculator");
+                }
+              }}
               onClick={() => setActiveTab("rudraksha")}
               className={`flex flex-col gap-4 sm:gap-5 bg-white rounded-[18px] p-4 sm:p-7 border transition-all max-w-full overflow-hidden ${
                 activeTab === "rudraksha"
@@ -232,8 +294,13 @@ export const HomepageCalculatorsSection = ({
                     Rudraksha Mukhi Calculator
                   </h3>
                 </div>
-                <span className="font-label text-[11.5px] px-3.5 py-1 rounded-full bg-[#FBF5EA] border-[1.5px] border-[#C3A362] text-[#6E240E] font-bold whitespace-nowrap">
-                  Match: {calculatedMukhi} Mukhi
+                <span className="inline-flex items-center gap-1 font-label text-[11.5px] px-3.5 py-1 rounded-full bg-[#FBF5EA] border-[1.5px] border-[#C3A362] text-[#6E240E] font-bold whitespace-nowrap">
+                  {profile.isSignedIn ? `Match: ${calculatedMukhi} Mukhi` : (
+                    <>
+                      <Lock className="w-3 h-3" aria-hidden="true" />
+                      <span>Sign In Required</span>
+                    </>
+                  )}
                 </span>
               </div>
 
@@ -291,7 +358,21 @@ export const HomepageCalculatorsSection = ({
 
             {/* Calculator 2: Numerology, Mulank & Mobile Calculator */}
             <div
+              id="numerology-calculator"
               ref={numerologyRef}
+              onClickCapture={(e) => {
+                if (!profile.isSignedIn) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openCalculatorAuth("numerology", "Mulank & Numerology Calculator");
+                }
+              }}
+              onFocusCapture={(e) => {
+                if (!profile.isSignedIn) {
+                  e.target?.blur?.();
+                  openCalculatorAuth("numerology", "Mulank & Numerology Calculator");
+                }
+              }}
               onClick={() => setActiveTab("numerology")}
               className={`flex flex-col gap-4 sm:gap-5 bg-white rounded-[18px] p-4 sm:p-7 border transition-all max-w-full overflow-hidden ${
                 activeTab === "numerology"
@@ -308,8 +389,13 @@ export const HomepageCalculatorsSection = ({
                     Moolank &amp; Bhagyank Calculator
                   </h3>
                 </div>
-                <span className="font-label text-[11.5px] px-3.5 py-1 rounded-full bg-[#FBF5EA] border-[1.5px] border-[#C3A362] text-[#6E240E] font-bold whitespace-nowrap">
-                  Moolank {calculatedMulank} · Bhagyank {calculatedBhagyank}
+                <span className="inline-flex items-center gap-1 font-label text-[11.5px] px-3.5 py-1 rounded-full bg-[#FBF5EA] border-[1.5px] border-[#C3A362] text-[#6E240E] font-bold whitespace-nowrap">
+                  {profile.isSignedIn ? `Moolank ${calculatedMulank} · Bhagyank ${calculatedBhagyank}` : (
+                    <>
+                      <Lock className="w-3 h-3" aria-hidden="true" />
+                      <span>Sign In Required</span>
+                    </>
+                  )}
                 </span>
               </div>
 
@@ -333,7 +419,10 @@ export const HomepageCalculatorsSection = ({
                     type="tel"
                     maxLength={10}
                     value={mobileInput}
-                    onChange={(e) => setMobileInput(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    onChange={(e) => {
+                      if (!requireAuth("numerology", "Mulank & Numerology Calculator")) return;
+                      setMobileInput(e.target.value.replace(/\D/g, "").slice(0, 10));
+                    }}
                     placeholder="Enter 10-digit mobile number"
                     className="w-full max-w-full min-w-0 box-border bg-[#FDFBF5] border border-[#DFCEB0] rounded-[12px] px-3.5 py-2.5 font-body text-sm font-medium tabular-nums text-[#221C18] focus:outline-none focus:border-[#8B4726]"
                   />
@@ -343,31 +432,47 @@ export const HomepageCalculatorsSection = ({
                   type="submit"
                   className="w-full rounded-full backdrop-blur-md bg-[#8B4726]/92 hover:bg-[#70381C] border border-[#E6C57A]/60 shadow-[0_10px_24px_-12px_rgba(139,71,38,0.5)] text-white py-3 font-label text-[12px] font-semibold uppercase tracking-[0.07em] transition-all cursor-pointer"
                 >
-                  Calculate Mulank &amp; Matches →
+                  {profile.isSignedIn ? "Calculate Mulank & Matches →" : "Register / Sign In to Calculate →"}
                 </button>
               </form>
 
-              <div className="rounded-[12px] bg-[#FDFBF5] border border-[#E8DEC9] p-4 flex flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-label text-[10.5px] uppercase tracking-wider text-[#8B4726] font-semibold">
-                    Ruling Planet · {mulankInfo?.planet || "Vedic Graha"}
-                  </span>
-                  <span className="font-mono text-[11px] text-[#5E554D] tabular-nums">
-                    Moolank {calculatedMulank} · Bhagyank {calculatedBhagyank}
-                  </span>
-                </div>
-                <p className="font-body text-[12.5px] text-[#221C18] leading-relaxed">
-                  <strong>{mulankInfo?.title}:</strong> {mulankInfo?.desc}
-                </p>
-                <p className="font-body text-[11.5px] text-[#625B54] leading-relaxed">
-                  Moolank reflects your birth-day core temperament; Bhagyank combines your full date, month, and year of birth.
-                </p>
-                {mobileCompound && (
-                  <p className="font-mono text-[11.5px] text-[#221C18] pt-1 border-t border-[#EAE0D0]">
-                    Mobile Compound: {mobileCompound.compound} · Root Number: {mobileCompound.root}
+              {profile.isSignedIn ? (
+                <div className="rounded-[12px] bg-[#FDFBF5] border border-[#E8DEC9] p-4 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-label text-[10.5px] uppercase tracking-wider text-[#8B4726] font-semibold">
+                      Ruling Planet · {mulankInfo?.planet || "Vedic Graha"}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#5E554D] tabular-nums">
+                      Moolank {calculatedMulank} · Bhagyank {calculatedBhagyank}
+                    </span>
+                  </div>
+                  <p className="font-body text-[12.5px] text-[#221C18] leading-relaxed">
+                    <strong>{mulankInfo?.title}:</strong> {mulankInfo?.desc}
                   </p>
-                )}
-              </div>
+                  <p className="font-body text-[11.5px] text-[#625B54] leading-relaxed">
+                    Moolank reflects your birth-day core temperament; Bhagyank combines your full date, month, and year of birth.
+                  </p>
+                  {mobileCompound && (
+                    <p className="font-mono text-[11.5px] text-[#221C18] pt-1 border-t border-[#EAE0D0]">
+                      Mobile Compound: {mobileCompound.compound} · Root Number: {mobileCompound.root}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-[12px] bg-[#FDFBF5] border border-dashed border-[#C3A362] p-4 flex items-center gap-3 text-left">
+                  <span className="w-9 h-9 rounded-full bg-[#F5EFE4] border border-[#DFCEB0] text-[#8B4726] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-title text-[13px] font-semibold text-[#221C18]">
+                      Free Registration Required
+                    </p>
+                    <p className="font-body text-[11.5px] text-[#625B54]">
+                      Sign in with Google or Mobile OTP to unlock your Moolank, Bhagyank &amp; Mobile Numerology results.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -379,13 +484,15 @@ export const HomepageCalculatorsSection = ({
                   Catalog Recommendations
                 </span>
                 <h3 className="font-headline text-[21px] sm:text-[24px] font-normal text-[#221C18]">
-                  {activeTab === "rudraksha"
-                    ? `Recommended Beads for ${calculatedMukhi} Mukhi`
-                    : `Recommended Items for Mulank ${calculatedMulank}`}
+                  {!profile.isSignedIn
+                    ? "Sign In to View Personal Matches"
+                    : activeTab === "rudraksha"
+                      ? `Recommended Beads for ${calculatedMukhi} Mukhi`
+                      : `Recommended Items for Mulank ${calculatedMulank}`}
                 </h3>
               </div>
               <span className="font-label text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8B4726] bg-[#F5EFE4] border border-[#DFCEB0] px-3 py-1 rounded-full whitespace-nowrap shrink-0">
-                {recommendedProducts.length} Matches
+                {profile.isSignedIn ? `${recommendedProducts.length} Matches` : "Locked"}
               </span>
             </div>
 

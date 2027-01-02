@@ -416,6 +416,11 @@ const KundaliPage = () => {
   const handleGenerate = async (e) => {
     e.preventDefault();
     setFormError(null);
+    if (!profile.isSignedIn) {
+      window.dispatchEvent(new CustomEvent("als-open-auth-popup"));
+      setFormError("Please sign in or register to generate your Janma Kundali.");
+      return;
+    }
     if (!dob || !tob) {
       setFormError("Please enter your date and time of birth.");
       return;

@@ -25,6 +25,28 @@ const AuthPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const navigateAfterAuth = (fallbackRoute) => {
+    try {
+      const raw = window.sessionStorage.getItem("als_post_auth_redirect");
+      if (raw) {
+        window.sessionStorage.removeItem("als_post_auth_redirect");
+        const parsed = JSON.parse(raw);
+        if (parsed?.redirectRoute) {
+          navigate(parsed.redirectRoute);
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("als-auth-success", { detail: parsed }));
+            if (parsed.scrollTarget) {
+              document.getElementById(parsed.scrollTarget)?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }, 150);
+          return;
+        }
+      }
+    } catch {
+    }
+    navigate(fallbackRoute);
+  };
+
   const handleEmailAuth = async (e) => {
     e.preventDefault();
     if (!email.trim() || !password) {
@@ -62,7 +84,7 @@ const AuthPage = () => {
         ...profile.sessions.map((s) => ({ ...s, current: false }))
       ]
     });
-    navigate("profile");
+    navigateAfterAuth("profile");
   };
 
   const handleSendOtp = async (e) => {
@@ -150,7 +172,7 @@ const AuthPage = () => {
     } else {
       signInWithOtp(res.data.phone || phone, res.data.fullName || fullName);
     }
-    navigate("profile");
+    navigateAfterAuth("profile");
   };
 
   const sceneVariant = authTab === "email" ? "password" : authTab === "google" ? "google" : "welcome";
@@ -538,7 +560,7 @@ const AuthPage = () => {
                               setError(result.message || "Unable to sign in with Google.");
                               return;
                             }
-                            navigate("cart");
+                            navigateAfterAuth("cart");
                           }}
                         >
                           <span>Continue with Google OAuth</span>
