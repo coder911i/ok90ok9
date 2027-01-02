@@ -46,8 +46,23 @@ const WelcomeSignInPopup = ({ blocked = false }) => {
     } catch {
       return;
     }
+    if (route === "home") {
+      // Wait until the visitor scrolls completely past the Mount Kailash 4-chapter story
+      const maybeOpen = () => {
+        const story = document.querySelector('section[aria-label="Sacred Ascent to Mount Kailash"]');
+        const passedStory = story
+          ? story.getBoundingClientRect().bottom <= (document.querySelector("header")?.getBoundingClientRect().height || 130) + 20
+          : window.scrollY > window.innerHeight * 4.2;
+        if (passedStory) {
+          setOpen(true);
+          window.removeEventListener("scroll", maybeOpen);
+        }
+      };
+      window.addEventListener("scroll", maybeOpen, { passive: true });
+      return () => window.removeEventListener("scroll", maybeOpen);
+    }
     setOpen(true);
-  }, [blocked, profile.isSignedIn]);
+  }, [blocked, profile.isSignedIn, route]);
 
   useEffect(() => {
     const handleOpenAuth = (e) => {

@@ -211,26 +211,7 @@ const HomePage = () => {
       {
     /* 1. Rounded Full-Width 3D Editorial Hero Card (matching Screenshot 230203 frame + interactive 3D altar) */
   }
-      {heroConfig.visible && <div className="p-0 bg-[#4A0B0F]">
-          <section className="relative w-full min-h-[78vh] sm:min-h-[84vh] lg:min-h-[92vh] rounded-none bg-[#0B122B] overflow-hidden flex items-end justify-center border-b border-[#D4AF37]/50">
-            <HeroBrandShowcase />
-
-            <div className="pointer-events-none relative z-10 max-w-[1360px] w-full mx-auto px-5 sm:px-10 lg:px-12 pb-8 sm:pb-12 pt-24 flex flex-col items-center justify-end text-center">
-              <div className="max-w-2xl mx-auto flex flex-col items-center text-center gap-2">
-                <span className="font-label text-[10.5px] sm:text-[11px] uppercase tracking-[0.24em] text-[#F5D67B] font-semibold drop-shadow-[0_2px_10px_rgba(6,10,24,0.95)]">
-                  AstroLogical Solutions™ · Cosmic Vedic Sanctuary
-                </span>
-                <h1 className="font-headline text-[32px] sm:text-[44px] lg:text-[52px] leading-[1.04] font-medium text-[#FAF5EA] tracking-[-0.015em] text-center drop-shadow-[0_4px_22px_rgba(6,10,24,0.98)]">
-                  {heroConfig.headline || <>
-                      Sacred essentials, crafted
-                      <br />
-                      <em className="italic font-normal text-[#F2CB63]">for daily harmony.</em>
-                    </>}
-                </h1>
-              </div>
-            </div>
-          </section>
-        </div>}
+      {heroConfig.visible && <HeroBrandShowcase headline={heroConfig.headline} />}
 
       {
     /* 2. Exact Screenshot 230213 Cream Trust Marquee Strip with ✦ Diamond Stars */
