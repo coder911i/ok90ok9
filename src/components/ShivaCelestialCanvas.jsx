@@ -58,8 +58,8 @@ function createZodiacWheelTexture() {
     ctx.stroke();
   }
 
-  const signs = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
-  const vedicGlyphs = ["ॐ", "न", "क्ष", "त्र", "श्री", "ॐ", "न", "क्ष", "त्र", "श्री", "ॐ", "न"];
+  const signs = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+  const vedicGlyphs = ["ॐ", "न", "क्ष", "त्र", "श्री", "✦", "ॐ", "न", "क्ष", "त्र", "श्री", "✦"];
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -388,43 +388,20 @@ const ShivaCelestialCanvas = ({ className = "", onReady }) => {
     rootGroup.add(haloSprite);
     disposables.push(haloMat);
 
-    // 6. Lord Shiva Unity-HDRP Centerpiece inside the 3D World (black void keyed out in GLSL!)
+    // 6. Lord Shiva Unity-HDRP Centerpiece inside the 3D World (clean flood-filled PNG alpha)
     const texLoader = new THREE.TextureLoader();
-    const shivaTex = texLoader.load("/assets/shiva-unity-hero.jpg", () => {
+    const shivaTex = texLoader.load("/assets/shiva-unity-hero.png", () => {
       onReady?.();
     });
     shivaTex.colorSpace = THREE.SRGBColorSpace;
     disposables.push(shivaTex);
 
     const shivaGeo = new THREE.PlaneGeometry(10.6, 5.96);
-    const shivaMat = new THREE.ShaderMaterial({
+    const shivaMat = new THREE.MeshBasicMaterial({
+      map: shivaTex,
       transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uMap: { value: shivaTex }
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        varying vec2 vUv;
-        void main() {
-          vec4 tex = texture2D(uMap, vUv);
-          float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          float keyAlpha = smoothstep(0.025, 0.11, luma);
-          // Smooth feather on left/right/top/bottom edges so Shiva floats seamlessly in 3D space
-          float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-          float edgeY = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
-          float alpha = keyAlpha * edgeX * edgeY;
-          if (alpha < 0.01) discard;
-          gl_FragColor = vec4(tex.rgb, alpha);
-        }
-      `
+      alphaTest: 0.02,
+      depthWrite: true
     });
     const shivaMesh = new THREE.Mesh(shivaGeo, shivaMat);
     shivaMesh.position.set(0, -0.35, -0.6);
