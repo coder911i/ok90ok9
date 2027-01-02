@@ -20,7 +20,6 @@ import { formatINR } from "../data/seedData";
 const AmbientDhoopSmoke = lazy(() => import("./AmbientDhoopSmoke").then((m) => ({ default: m.AmbientDhoopSmoke })));
 import { CartDrawer } from "./CartDrawer";
 import { FooterCollectionFacts } from "./FooterCollectionFacts";
-const GeminiChatWidget = lazy(() => import("./GeminiChatWidget").then((m) => ({ default: m.GeminiChatWidget })));
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SmartImage } from "./SmartImage";
 import { getCategoryDisplayName, isNamastubhyamProduct, NamastubhyamLogoBadge, SubcategoryIcon } from "./SubcategoryIcon";
@@ -1033,9 +1032,6 @@ const StorefrontLayout = ({ children, hideFooter = false }) => {
     /* Slide-out Interactive Cart Drawer */
   }
       <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} />
-
-      {/* Gemini AI Chatbot Widget — ONLY on Home Page */}
-      {deferExtrasReady && route === "home" && <Suspense fallback={null}><GeminiChatWidget /></Suspense>}
 
       {
     /* Multi-Column Natural Shankh-Inspired Storefront Footer */

@@ -212,61 +212,27 @@ const HomePage = () => {
     /* 1. Rounded Full-Width 3D Editorial Hero Card (matching Screenshot 230203 frame + interactive 3D altar) */
   }
       {heroConfig.visible && <div className="p-0 bg-[#4A0B0F]">
-          <section className="relative w-full min-h-[480px] sm:min-h-[540px] lg:min-h-[620px] rounded-none bg-[#4A0B0F] overflow-hidden flex items-center justify-center border-b border-[#C8A14D]/60">
+          <section className="relative w-full min-h-[78vh] sm:min-h-[84vh] lg:min-h-[90vh] rounded-none bg-[#090F24] overflow-hidden flex items-end sm:items-center justify-center border-b border-[#D4AF37]/45">
             <HeroBrandShowcase />
 
-            {/* Balanced translucent deep-maroon scrim so Shri Yantra stays visible while text reads cleanly without harsh background contrast */}
+            {/* Subtle golden-ivory-navy atmospheric framing keeping Lord Shiva as primary visual focus */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_84%_at_center,rgba(44,6,9,0.72)_0%,rgba(44,6,9,0.58)_48%,rgba(44,6,9,0.34)_82%,rgba(44,6,9,0.22)_100%)]"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_85%_at_center,rgba(9,15,36,0.08)_0%,rgba(9,15,36,0.38)_65%,rgba(7,11,28,0.78)_100%)]"
             />
 
-            <div className="pointer-events-none relative z-10 max-w-[1360px] w-full mx-auto px-5 sm:px-10 lg:px-12 py-12 sm:py-16 flex flex-col items-center justify-center text-center">
-              <div className="max-w-2xl mx-auto flex flex-col items-center text-center gap-3.5">
-                <div className="flex flex-col items-center justify-center gap-1.5">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E5BE5C] text-[#3B0A0C] border border-[#FFF2C4]/75 shadow-[0_6px_18px_-6px_rgba(0,0,0,0.6)]">
-                    <img
-                      src="/favicon.png"
-                      alt="AstroLogical Solutions™"
-                      width="20"
-                      height="20"
-                      decoding="async"
-                      className="w-5 h-5 rounded-full object-contain bg-white p-0.5 shrink-0"
-                    />
-                    <span className="font-label text-[10px] font-bold uppercase tracking-[0.09em]">
-                      AstroLogical Solutions™
-                    </span>
-                  </div>
-                  <span className="font-label text-[10.5px] sm:text-[11px] uppercase tracking-[0.14em] text-[#FFE8A6] font-semibold drop-shadow-[0_1px_6px_rgba(32,4,6,0.95)]">
-                    An Integrated Astrology &amp; Spiritual Solution
-                  </span>
-                </div>
-                <h1 className="font-headline text-[36px] sm:text-[48px] lg:text-[56px] leading-[1.03] font-medium text-[#FFF9EC] tracking-[-0.015em] text-center drop-shadow-[0_2px_14px_rgba(28,3,5,0.95)]">
+            <div className="pointer-events-none relative z-10 max-w-[1360px] w-full mx-auto px-5 sm:px-10 lg:px-12 pb-12 pt-24 sm:py-16 flex flex-col items-center justify-end sm:justify-center text-center">
+              <div className="max-w-2xl mx-auto flex flex-col items-center text-center gap-3">
+                <span className="font-label text-[10.5px] sm:text-[11px] uppercase tracking-[0.22em] text-[#F5D67B] font-semibold drop-shadow-[0_2px_10px_rgba(6,10,24,0.95)]">
+                  AstroLogical Solutions™ · Cosmic Vedic Sanctuary
+                </span>
+                <h1 className="font-headline text-[36px] sm:text-[50px] lg:text-[60px] leading-[1.03] font-medium text-[#FAF5EA] tracking-[-0.015em] text-center drop-shadow-[0_4px_20px_rgba(6,10,24,0.95)]">
                   {heroConfig.headline || <>
                       Sacred essentials, crafted
                       <br />
-                      <em className="italic font-normal text-[#F5CF6B]">for daily harmony.</em>
+                      <em className="italic font-normal text-[#F2CB63]">for daily harmony.</em>
                     </>}
                 </h1>
-                <p className="font-body text-[14px] sm:text-[15px] text-[#FFF3DA] leading-relaxed max-w-lg text-center mx-auto drop-shadow-[0_1px_10px_rgba(28,3,5,0.95)]">
-                  {heroConfig.description || t("heroDesc")}
-                </p>
-                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-    type="button"
-    onClick={() => navigate("shop")}
-    className="rounded-full bg-[#E5BE5C] hover:bg-[#F3D174] text-[#3B0A0C] border border-[#FFF2C4]/80 px-6 py-3 font-label text-[11.5px] font-bold uppercase tracking-[0.07em] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.58)] transition-colors cursor-pointer"
-  >
-                    {heroConfig.primaryCtaLabel || "SHOP COLLECTIONS"} →
-                  </button>
-                  <button
-    type="button"
-    onClick={() => navigate("astrology", { consultationService: "Astrology" })}
-    className="rounded-full bg-[#4B0B10]/88 hover:bg-[#6E1219] text-[#FFF6E0] border border-[#E5BE5C]/85 px-5 py-3 font-label text-[11.5px] font-semibold uppercase tracking-[0.06em] shadow-[0_8px_20px_-8px_rgba(0,0,0,0.52)] backdrop-blur-[2px] transition-colors cursor-pointer"
-  >
-                    {heroConfig.secondaryCtaLabel || "CONSULTATION"}
-                  </button>
-                </div>
               </div>
             </div>
           </section>
