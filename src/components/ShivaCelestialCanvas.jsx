@@ -103,32 +103,6 @@ function createZodiacWheelTexture() {
   return tex;
 }
 
-function createPlanetTexture(primary, secondary, bandColor) {
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size / 2;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const grad = ctx.createLinearGradient(0, 0, size, size / 2);
-  grad.addColorStop(0, primary);
-  grad.addColorStop(0.5, secondary);
-  grad.addColorStop(1, primary);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size / 2);
-
-  for (let y = 0; y < size / 2; y += 7) {
-    ctx.fillStyle = bandColor;
-    ctx.fillRect(0, y, size, 3 + (y % 4));
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 function createGlowSpriteTexture(innerColor, midColor) {
   const size = 128;
   const canvas = document.createElement("canvas");
@@ -457,100 +431,7 @@ const ShivaCelestialCanvas = ({ className = "", onReady }) => {
     rootGroup.add(shivaMesh);
     disposables.push(shivaGeo, shivaMat);
 
-    // 7. 4 Realistic 3D PBR Orbiting Planets (orbiting in front of & behind Shiva!)
-    const orbitConfigs = [
-      {
-        radius: 5.1,
-        tiltX: 1.18,
-        tiltZ: -0.26,
-        speed: 0.24,
-        phase: 0.5,
-        planetRadius: 0.40,
-        colors: ["#E6C28A", "#8B6032", "rgba(255, 240, 205, 0.28)"],
-        hasRings: true
-      },
-      {
-        radius: 4.1,
-        tiltX: 1.34,
-        tiltZ: 0.34,
-        speed: -0.30,
-        phase: 2.3,
-        planetRadius: 0.28,
-        colors: ["#D46B40", "#7D2C16", "rgba(255, 192, 148, 0.24)"],
-        hasRings: false
-      },
-      {
-        radius: 5.9,
-        tiltX: 1.05,
-        tiltZ: 0.16,
-        speed: 0.18,
-        phase: 4.0,
-        planetRadius: 0.32,
-        colors: ["#3268B4", "#10244A", "rgba(244, 248, 255, 0.28)"],
-        hasRings: false
-      },
-      {
-        radius: 3.4,
-        tiltX: 1.42,
-        tiltZ: -0.18,
-        speed: 0.36,
-        phase: 5.1,
-        planetRadius: 0.20,
-        colors: ["#F4EAD3", "#A89C84", "rgba(255, 252, 242, 0.26)"],
-        hasRings: false
-      }
-    ];
-
-    const orbiters = orbitConfigs.map((cfg) => {
-      const orbitGroup = new THREE.Group();
-      orbitGroup.position.set(0, 0.3, -0.6);
-      orbitGroup.rotation.x = cfg.tiltX;
-      orbitGroup.rotation.z = cfg.tiltZ;
-
-      const ringGeo = new THREE.TorusGeometry(cfg.radius, 0.012, 8, 128);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xf2ca6b,
-        transparent: true,
-        opacity: 0.34
-      });
-      orbitGroup.add(new THREE.Mesh(ringGeo, ringMat));
-      disposables.push(ringGeo, ringMat);
-
-      const pTex = createPlanetTexture(cfg.colors[0], cfg.colors[1], cfg.colors[2]);
-      if (pTex) disposables.push(pTex);
-      const pGeo = new THREE.SphereGeometry(cfg.planetRadius, 36, 36);
-      const pMat = new THREE.MeshStandardMaterial({
-        map: pTex,
-        roughness: 0.4,
-        metalness: 0.2
-      });
-      const planet = new THREE.Mesh(pGeo, pMat);
-      disposables.push(pGeo, pMat);
-
-      const planetHolder = new THREE.Group();
-      planetHolder.add(planet);
-
-      if (cfg.hasRings) {
-        const satRingGeo = new THREE.RingGeometry(cfg.planetRadius * 1.45, cfg.planetRadius * 2.4, 56);
-        const satRingMat = new THREE.MeshBasicMaterial({
-          color: 0xf7dc94,
-          transparent: true,
-          opacity: 0.82,
-          side: THREE.DoubleSide
-        });
-        const satRing = new THREE.Mesh(satRingGeo, satRingMat);
-        satRing.rotation.x = Math.PI / 2.35;
-        planetHolder.add(satRing);
-        disposables.push(satRingGeo, satRingMat);
-      }
-
-      orbitGroup.add(planetHolder);
-      rootGroup.add(orbitGroup);
-
-      return { ...cfg, planet, planetHolder };
-    });
-
-    // 8. 3D Starfield + Floating Golden Embers
+    // 7. 3D Starfield + Floating Golden Embers
     const starCount = window.innerWidth < 768 ? 500 : 1200;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -653,16 +534,6 @@ const ShivaCelestialCanvas = ({ className = "", onReady }) => {
         braziers.forEach((b, idx) => {
           b.rotation.y += dt * 1.4;
           b.position.y = 1.25 + Math.sin(elapsed * 2.5 + idx) * 0.06;
-        });
-
-        orbiters.forEach((o) => {
-          const angle = o.phase + elapsed * o.speed;
-          o.planetHolder.position.set(
-            Math.cos(angle) * o.radius,
-            Math.sin(angle) * o.radius,
-            0
-          );
-          o.planet.rotation.y += dt * 0.55;
         });
 
         const posAttr = emberGeo.getAttribute("position");
